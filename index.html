@@ -58,7 +58,9 @@
   .att-in { background: radial-gradient(circle at 35% 30%, #2fbf5a, #0f7a33); }
   .att-out { background: radial-gradient(circle at 35% 30%, #ff7a45, #c0392b); }
   .att-done { background: radial-gradient(circle at 35% 30%, #9aa5b1, #5b6b7a); }
-  .att-circle:disabled { cursor: default; opacity: .9; }
+    .att-circle:disabled { cursor: default; opacity: .9; }
+  .att-circle .att-big { display: block; font-size: 26px; font-weight: 800; }
+  .att-circle .att-small { display: block; font-size: 13px; font-weight: 600; opacity: .92; margin-top: 4px; }
   .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
   .topbar .who { font-size: 15px; font-weight: 700; }
   .topbar button { padding: 8px 12px; font-size: 13px; border: 1px solid var(--line); background: #fff; border-radius: 8px; cursor: pointer; }
@@ -439,7 +441,7 @@ async function loadStaffToday() {
       rem.classList.remove("hidden");
       rem.textContent = "✅ Checked in at " + inRec["Time"] + ". Don't forget to check out when you leave.";
     } else { rem.classList.add("hidden"); }
-        updateCircle(!!inRec, !!outRec);
+            updateCircle(!!inRec, !!outRec, inRec ? inRec["Time"] : "", outRec ? outRec["Time"] : "");
     if (me) { /* live status available if needed */ }
   } catch (e) {
     $("staffToday").innerHTML = '<p class="muted">Could not load today\'s status. Check your internet.</p>';
@@ -552,20 +554,46 @@ function setPendingFromCircle() {
   const c = $("attCircle");
   pendingAction = c.classList.contains("att-out") ? "out" : "in";
 }
-function updateCircle(hasIn, hasOut) {
+let circleState = { hasIn: false, hasOut: false, inTime: "", outTime: "" };
+function phoneNow12() {
+  const s = new Date().toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true });
+  return s.replace(/am/i, "AM").replace(/pm/i, "PM");
+}
+function dateShort(iso) {
+  const p = (iso || todayISO()).split("-");
+  const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  return Number(p[2]) + " " + months[Number(p[1]) - 1] + " " + p[0];
+}
+function circleSmall() {
+  if (!circleState.hasIn) return phoneNow12() + " • " + dateShort();
+  if (!circleState.hasOut) return "In " + circleState.inTime + " • " + dateShort();
+  return "Out " + circleState.outTime + " • " + dateShort();
+}
+function renderCircle() {
   const c = $("attCircle"), hint = $("circleHint");
   c.classList.remove("att-in", "att-out", "att-done");
-  if (!hasIn) {
-    c.classList.add("att-in"); c.textContent = "Check In"; c.disabled = false;
+  if (!circleState.hasIn) {
+    c.classList.add("att-in");
+    c.innerHTML = '<span class="att-big">Check In</span><span class="att-small">' + esc(circleSmall()) + '</span>';
+    c.disabled = false;
     hint.textContent = "Tap the circle — the camera will open. Take your photo to check in.";
-  } else if (!hasOut) {
-    c.classList.add("att-out"); c.textContent = "Check Out"; c.disabled = false;
+  } else if (!circleState.hasOut) {
+    c.classList.add("att-out");
+    c.innerHTML = '<span class="att-big">Check Out</span><span class="att-small">' + esc(circleSmall()) + '</span>';
+    c.disabled = false;
     hint.textContent = "Tap the circle — the camera will open. Take your photo to check out.";
   } else {
-    c.classList.add("att-done"); c.textContent = "Done ✓"; c.disabled = true;
+    c.classList.add("att-done");
+    c.innerHTML = '<span class="att-big">Done ✓</span><span class="att-small">' + esc(circleSmall()) + '</span>';
+    c.disabled = true;
     hint.textContent = "Attendance done for today. See you tomorrow!";
   }
 }
+function updateCircle(hasIn, hasOut, inTime, outTime) {
+  circleState = { hasIn: !!hasIn, hasOut: !!hasOut, inTime: inTime || "", outTime: outTime || "" };
+  renderCircle();
+}
+setInterval(() => { if (session && session.role === "staff" && !circleState.hasIn) renderCircle(); }, 30000);
 function circleTap() {
   const c = $("attCircle");
   if (c.disabled) return;
@@ -599,6 +627,7 @@ async function submitCheckIn(selfie) {
     if (!r.ok) { showMsg(esc(r.error || "Check-in failed."), "err"); circle.disabled = false; return; }
     showMsg("✅ " + esc(r.message || "Checked in."), r.late ? "warn" : "ok");
     resetPhoto();
+    updateCircle(true, false, phoneNow12(), "");
     loadStaffToday();
   } catch (e) {
     showMsg("Could not check in: " + esc(e.message || "location/photo problem. Allow location and camera and try again."), "err");
@@ -619,6 +648,7 @@ async function submitCheckOut(selfie) {
     if (!r.ok) { showMsg(esc(r.error || "Check-out failed."), "err"); circle.disabled = false; return; }
     showMsg("✅ " + esc(r.message || "Checked out."), "ok");
     resetPhoto();
+    updateCircle(true, true, circleState.inTime, phoneNow12());
     loadStaffToday();
   } catch (e) {
     showMsg("Could not check out: " + esc(e.message || "location/photo problem. Allow location and camera and try again."), "err");
