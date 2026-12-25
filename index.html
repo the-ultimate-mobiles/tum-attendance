@@ -656,6 +656,19 @@ async function submitRequest() {
 }
 
 /* ---------------- owner view ---------------- */
+async function deleteStaff(row) {
+  const s = staffCache.find(x => x.row === row);
+  const name = s ? s.name : "this staff member";
+    if (!confirm("Delete " + name + "?\n\nThey will no longer be able to log in or mark attendance. Their past attendance records stay in the sheet.")) return;
+  try {
+    const r = await api("deleteStaff", { mobile: session.mobile, password: session.password, row: row });
+    if (!r.ok) { showMsg(esc(r.error || "Delete failed."), "err"); return; }
+    showMsg("✅ " + esc(r.message || "Staff deleted."), "ok");
+    loadOwner();
+  } catch (e) {
+    showMsg("Could not delete. Check your internet and try again.", "err");
+  }
+}
 let resetArmed = false;
 async function resetToday() {
   if (!resetArmed) {
@@ -750,7 +763,7 @@ async function loadOwner() {
       '<div class="row"><span class="k">' + esc(x.name) + (x.role === "owner" ? " (Owner)" : "") + '</span><span class="v">' +
       (x.mobile ? esc(x.mobile) : "—") + (x.salary ? "<br><span class='muted'>Rs." + x.salary + "/month</span>" : "") +
       (x.joiningDate ? "<br><span class='muted'>Joined " + esc(x.joiningDate) + "</span>" : "") +
-      (x.role !== "owner" ? '<br><button class="btn btn-grey btn-small" onclick="editStaff(' + x.row + ')">Edit</button>' : "") +
+      (x.role !== "owner" ? '<br><button class="btn btn-grey btn-small" onclick="editStaff(' + x.row + ')">Edit</button> <button class="btn btn-red btn-small" onclick="deleteStaff(' + x.row + ')">Delete</button>' : "") +
       "</span></div>"
     ).join("") || '<p class="muted">No staff yet.</p>';
   } catch (e) {
