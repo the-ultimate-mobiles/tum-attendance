@@ -193,8 +193,12 @@
     </div>
 
     <div class="card">
-      <h2>Today's Report</h2>
+            <h2>Today's Report</h2>
       <div id="todayReport"><div class="spinner">Loading…</div></div>
+      <div style="margin-top:12px;border-top:1px solid #eef1f6;padding-top:12px">
+        <button class="btn btn-red btn-small" id="btnResetToday" onclick="resetToday()">↺ Reset Today's Attendance</button>
+        <p class="muted">Testing only — deletes today's attendance records so staff can test check-in again from scratch.</p>
+      </div>
     </div>
 
     <div class="card">
@@ -652,6 +656,29 @@ async function submitRequest() {
 }
 
 /* ---------------- owner view ---------------- */
+let resetArmed = false;
+async function resetToday() {
+  if (!resetArmed) {
+    resetArmed = true;
+    $("btnResetToday").textContent = "⚠️ Tap again to confirm — deletes today's records";
+    setTimeout(() => { resetArmed = false; const b = $("btnResetToday"); if (b) b.textContent = "↺ Reset Today's Attendance"; }, 10000);
+    return;
+  }
+  resetArmed = false;
+  const btn = $("btnResetToday");
+  btn.textContent = "↺ Reset Today's Attendance";
+  btn.disabled = true;
+  try {
+    const r = await api("resetToday", { mobile: session.mobile, password: session.password });
+    if (!r.ok) { showMsg(esc(r.error || "Reset failed."), "err"); btn.disabled = false; return; }
+    showMsg("✅ " + esc(r.message || "Today's attendance reset."), "ok");
+    btn.disabled = false;
+    loadOwner();
+  } catch (e) {
+    showMsg("Could not reset. Check your internet and try again.", "err");
+    btn.disabled = false;
+  }
+}
 function enterOwner() {
   showMsg("", "");
   $("ownerDate").textContent = todayISO();
