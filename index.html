@@ -128,9 +128,19 @@
       <p class="muted">Check-in works only within <b>100 metres</b> of the shop.
       Take a selfie when you check in. Check-in up to <b>9:15 AM</b> is on time;
       after 9:15 AM it is Late and <b>Rs.50</b> is deducted from that day's salary.</p>
-      <label>Selfie (front camera)</label>
-      <input id="selfieInput" type="file" accept="image/*" capture="user">
+            <label>Selfie (front camera)</label>
+      <button class="btn" id="btnSelfie" onclick="startCamera()" style="margin-top:4px">📷 Take Selfie</button>
+      <video id="selfieVideo" class="hidden" playsinline muted autoplay style="width:100%;border-radius:10px;margin-top:10px"></video>
+      <div id="selfieCamBtns" class="hidden" style="margin-top:8px">
+        <button class="btn btn-green btn-small" onclick="captureSelfie()">📸 Capture Photo</button>
+        <button class="btn btn-grey btn-small" onclick="stopCamera()">Cancel</button>
+      </div>
       <img id="selfiePreview" class="hidden" alt="Selfie preview">
+      <div id="selfieRetake" class="hidden" style="margin-top:8px">
+        <button class="btn btn-grey btn-small" onclick="retakeSelfie()">↻ Retake Selfie</button>
+      </div>
+      <input id="selfieInput" type="file" accept="image/*" capture="user" class="hidden">
+      <button class="btn btn-grey btn-small" onclick="$('selfieInput').click()" style="margin-top:8px">Or choose a photo from gallery</button>
       <div class="big-btns" style="margin-top:12px">
         <button class="btn btn-green" id="btnCheckIn" onclick="doCheckIn()">&#9989; Check In</button>
         <button class="btn btn-red" id="btnCheckOut" onclick="doCheckOut()">&#128682; Check Out</button>
@@ -459,7 +469,54 @@ function getPosition() {
     navigator.geolocation.getCurrentPosition(p => resolve(p.coords), reject, { enableHighAccuracy: true, timeout: 15000 });
   });
 }
+let selfieDataUrl = "";
+let selfieStream = null;
+async function startCamera() {
+  showMsg("", "");
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("Camera not supported on this phone.");
+    selfieStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+    const v = $("selfieVideo");
+    v.srcObject = selfieStream;
+    v.classList.remove("hidden");
+    $("selfieCamBtns").classList.remove("hidden");
+    $("btnSelfie").classList.add("hidden");
+    $("selfiePreview").classList.add("hidden");
+    $("selfieRetake").classList.add("hidden");
+    await v.play();
+  } catch (e) {
+    showMsg("Could not open the camera: " + (e.message || "camera blocked. Allow camera permission and try again, or choose a photo from gallery."), "err");
+  }
+}
+function stopCamera() {
+  if (selfieStream) { selfieStream.getTracks().forEach(t => t.stop()); selfieStream = null; }
+  $("selfieVideo").classList.add("hidden");
+  $("selfieCamBtns").classList.add("hidden");
+  $("btnSelfie").classList.remove("hidden");
+}
+function captureSelfie() {
+  const v = $("selfieVideo");
+  const max = 800, scale = Math.min(1, max / Math.max(v.videoWidth, v.videoHeight));
+  const c = document.createElement("canvas");
+  c.width = Math.round(v.videoWidth * scale); c.height = Math.round(v.videoHeight * scale);
+  c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+  selfieDataUrl = c.toDataURL("image/jpeg", 0.8);
+  $("selfieInput").value = "";
+  const img = $("selfiePreview");
+  img.src = selfieDataUrl; img.classList.remove("hidden");
+  stopCamera();
+  $("btnSelfie").classList.add("hidden");
+  $("selfieRetake").classList.remove("hidden");
+}
+function retakeSelfie() {
+  selfieDataUrl = "";
+  $("selfiePreview").classList.add("hidden");
+  $("selfieRetake").classList.add("hidden");
+  $("selfieInput").value = "";
+  startCamera();
+}
 function readSelfie() {
+  if (selfieDataUrl) return Promise.resolve(selfieDataUrl);
   return new Promise(resolve => {
     const f = $("selfieInput").files && $("selfieInput").files[0];
     if (!f) return resolve("");
@@ -478,9 +535,11 @@ function readSelfie() {
 $("selfieInput").addEventListener("change", () => {
   const f = $("selfieInput").files[0];
   if (!f) return;
+  selfieDataUrl = "";
   const url = URL.createObjectURL(f);
   const img = $("selfiePreview");
   img.src = url; img.classList.remove("hidden");
+  $("selfieRetake").classList.remove("hidden");
 });
 async function doCheckIn() {
   showMsg("", "");
@@ -494,13 +553,16 @@ async function doCheckIn() {
     }
         const selfie = await readSelfie();
     if (!selfie) {
-      showMsg("Take a selfie first — photo is compulsory for check-in.", "err");
-      $("btnCheckIn").disabled = false; return;
+      showMsg("Take your selfie first — the camera is opening now. Tap Capture Photo, then Check In again.", "warn");
+      $("btnCheckIn").disabled = false;
+      startCamera();
+      return;
     }
     const r = await api("checkin", { mobile: session.mobile, password: session.password, latitude: pos.latitude, longitude: pos.longitude, selfieBase64: selfie });
     if (!r.ok) { showMsg(esc(r.error || "Check-in failed."), "err"); $("btnCheckIn").disabled = false; return; }
     showMsg("✅ " + esc(r.message || "Checked in."), r.late ? "warn" : "ok");
-    $("selfieInput").value = ""; $("selfiePreview").classList.add("hidden");
+        $("selfieInput").value = ""; $("selfiePreview").classList.add("hidden");
+    selfieDataUrl = ""; $("selfieRetake").classList.add("hidden"); $("btnSelfie").classList.remove("hidden");
     loadStaffToday();
   } catch (e) {
     showMsg("Could not check in: " + esc(e.message || "location/photo problem. Allow location and camera and try again."), "err");
