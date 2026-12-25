@@ -46,7 +46,9 @@
   .pill.out { background: #e8ecf2; color: var(--muted); }
   .pill.not { background: #fdecea; color: var(--red); }
   .pill.late { background: #fdecea; color: var(--red); }
-  .pill.ontime { background: #dcf5e3; color: var(--green); }
+    .pill.ontime { background: #dcf5e3; color: var(--green); }
+  .pill.leave { background: #e8eef7; color: #34558b; }
+  .pill.wait { background: #fdf3d7; color: #8a6d00; }
   .row { display: flex; justify-content: space-between; gap: 8px; padding: 9px 2px; border-bottom: 1px solid var(--line); font-size: 14px; }
   .row:last-child { border-bottom: none; }
   .row .k { color: var(--muted); }
@@ -420,13 +422,17 @@ async function loadStaffToday() {
       try { saveSession(session); } catch (e) {}
     }
     const inRec = r.inRec, outRec = r.outRec;
+    const leaveState = r.leaveState || "";
     let html = "";
     if (inRec) {
       html += '<div class="row"><span class="k">Check-in</span><span class="v">' + esc(inRec["Time"]) + " " +
         (inRec["Late"] === "Yes" ? '<span class="pill late">Late \u2212 Rs.50</span>' : '<span class="pill ontime">On time</span>') + "</span></div>" +
         '<div class="row"><span class="k">Your photo</span><span class="v">' + selfieThumb(inRec["Selfie"]) + "</span></div>";
+    } else if (leaveState === "approved") {
+      html += '<div class="row"><span class="k">Today</span><span class="v"><span class="pill leave">Leave approved</span></span></div>';
     } else {
       html += '<div class="row"><span class="k">Check-in</span><span class="v">Not marked yet</span></div>';
+      if (leaveState === "pending") html += '<div class="row"><span class="k">Leave</span><span class="v"><span class="pill wait">Waiting for approval</span></span></div>';
     }
     if (outRec) {
       html += '<div class="row"><span class="k">Check-out</span><span class="v">' + esc(outRec["Time"]) + "</span></div>" +
@@ -447,15 +453,17 @@ async function loadStaffToday() {
     } else {
       ack.classList.add("hidden");
     }
-    const rem = $("staffReminder");
-    if (!inRec) {
+        const rem = $("staffReminder");
+    if (!inRec && leaveState === "approved") {
+      rem.classList.add("hidden");
+    } else if (!inRec) {
       rem.classList.remove("hidden");
       rem.textContent = "\u23f0 You have not marked today's attendance yet. Check in before 9:15 AM to avoid the Rs.50 late deduction.";
     } else if (!outRec) {
       rem.classList.remove("hidden");
       rem.textContent = "\u2705 Checked in at " + inRec["Time"] + ". Don't forget to check out when you leave.";
     } else { rem.classList.add("hidden"); }
-    updateCircle(!!inRec, !!outRec, inRec ? inRec["Time"] : "", outRec ? outRec["Time"] : "");
+        updateCircle(!!inRec, !!outRec, inRec ? inRec["Time"] : "", outRec ? outRec["Time"] : "", leaveState === "approved" && !inRec);
   } catch (e) {
     $("staffToday").innerHTML = '<p class="muted">Could not load today\'s status. Check your internet.</p>';
   }
@@ -567,7 +575,7 @@ function setPendingFromCircle() {
   const c = $("attCircle");
   pendingAction = c.classList.contains("att-out") ? "out" : "in";
 }
-let circleState = { hasIn: false, hasOut: false, inTime: "", outTime: "" };
+let circleState = { hasIn: false, hasOut: false, inTime: "", outTime: "", leaveApproved: false };
 function phoneNow12() {
   const s = new Date().toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true });
   return s.replace(/am/i, "AM").replace(/pm/i, "PM");
@@ -583,9 +591,14 @@ function circleSmall() {
   return "Out " + circleState.outTime + " • " + dateShort();
 }
 function renderCircle() {
-  const c = $("attCircle"), hint = $("circleHint");
+    const c = $("attCircle"), hint = $("circleHint");
   c.classList.remove("att-in", "att-out", "att-done");
-  if (!circleState.hasIn) {
+  if (!circleState.hasIn && circleState.leaveApproved) {
+    c.classList.add("att-done");
+    c.innerHTML = '<span class="att-big">Leave</span><span class="att-small">' + esc("Leave approved \u2022 " + dateShort()) + '</span>';
+    c.disabled = true;
+    hint.textContent = "You are on leave today. Enjoy your day off!";
+  } else if (!circleState.hasIn) {
     c.classList.add("att-in");
     c.innerHTML = '<span class="att-big">Check In</span><span class="att-small">' + esc(circleSmall()) + '</span>';
     c.disabled = false;
@@ -602,8 +615,8 @@ function renderCircle() {
     hint.textContent = "Attendance done for today. See you tomorrow!";
   }
 }
-function updateCircle(hasIn, hasOut, inTime, outTime) {
-  circleState = { hasIn: !!hasIn, hasOut: !!hasOut, inTime: inTime || "", outTime: outTime || "" };
+function updateCircle(hasIn, hasOut, inTime, outTime, leaveApproved) {
+  circleState = { hasIn: !!hasIn, hasOut: !!hasOut, inTime: inTime || "", outTime: outTime || "", leaveApproved: !!leaveApproved };
   renderCircle();
 }
 setInterval(() => { if (session && session.role === "staff" && !circleState.hasIn) renderCircle(); }, 30000);
@@ -757,6 +770,8 @@ async function loadOwner() {
     $("liveStatus").innerHTML = live.length ? live.map(x => {
       const pill = x.status === "In Shop" ? '<span class="pill in">In Shop</span>'
         : x.status === "Checked Out" ? '<span class="pill out">Checked Out</span>'
+        : x.status === "Leave" ? '<span class="pill leave">Leave approved</span>'
+        : x.status === "Waiting for approval" ? '<span class="pill wait">Waiting for approval</span>'
         : '<span class="pill not">Not Arrived</span>';
             return '<div class="row"><span class="k">' + esc(x.name) +
         (x.selfie ? "<br><span class='muted' style='font-size:11px'>In</span> " + selfieThumb(x.selfie) : "") +
