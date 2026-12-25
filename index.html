@@ -220,6 +220,7 @@
       <label>Month</label>
       <input id="reportMonth" type="month">
       <button class="btn btn-blue" onclick="downloadExcel()">&#11015;&#65039; Download Excel (.xlsx)</button>
+      <button class="btn btn-blue" onclick="downloadAllSlips()" style="margin-top:8px">&#128196; Download All Salary Slips (PDF)</button>
       <p class="muted" style="margin-top:10px">One file with a Summary sheet plus a separate
       sheet for each staff member: present / absent days and every date with
       check-in time, check-out time, late mark and deduction.</p>
@@ -251,6 +252,7 @@
   Exchange Offer &bull; 0% EMI Available &bull; 96263 44472</p>
 </div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 /* ============================================================
    CONFIG — paste the Apps Script web app URL here.
@@ -388,6 +390,47 @@ function expandLeaveReqs(reqs, staffName) {
 }
 // "1" or "1.5" — trims a trailing .0 for day counts that can be halves.
 function fmtDays(n) { return (Math.round(n * 10) / 10).toString(); }
+// One staff member's salary breakdown for a month — the same maths as the
+// salary card and the Excel report. Also used by the salary slip PDF.
+function salaryBreakdown(name, salary, joiningDate, month, att, reqs) {
+  const [y, m] = month.split("-").map(Number);
+  const daysInMonth = new Date(y, m, 0).getDate();
+  const today = new Date();
+  const lastDay = (today.getFullYear() === y && today.getMonth() + 1 === m) ? today.getDate() : daysInMonth;
+  const byDay = {};
+  att.forEach(a => {
+    if (a["Staff"] !== name) return;
+    const key = a["Date"];
+    byDay[key] = byDay[key] || {};
+    if (a["Type"] === "Check In") { byDay[key].in = a["Time"]; byDay[key].late = a["Late"]; byDay[key].ded = Number(a["Deduction (Rs)"]) || 0; }
+  });
+  const reqByDay = expandLeaveReqs(reqs, name);
+  const startDay = (joiningDate && joiningDate.slice(0, 7) === month) ? Number(joiningDate.slice(8, 10)) : 1;
+  let present = 0, absent = 0, leave = 0, unpaidLeave = 0, weekoff = 0, lateDays = 0, lateDed = 0;
+  for (let d = startDay; d <= lastDay; d++) {
+    const ds = month + "-" + String(d).padStart(2, "0");
+    const rec = byDay[ds];
+    const rq = reqByDay[ds];
+    if (rec && rec.in) {
+      present++;
+      // An approved half day leave excuses lateness for the half the staff works.
+      if (rec.late === "Yes" && !(rq && rq.half)) { lateDays++; lateDed += rec.ded || 50; }
+    }
+    else if (rq && rq.half !== undefined) {
+      // Consecutive leave days: only the first day is paid, the rest are unpaid.
+      const frac = rq.half ? 0.5 : 1;
+      if (reqByDay[shiftDayStr(ds, -1)]) unpaidLeave += frac; else leave += frac;
+    }
+    else if (rq && rq.weekoff) { weekoff++; }
+    else { absent++; }
+  }
+  const dailyWage = salary ? Math.round(salary / daysInMonth) : 0;
+  const absentDed = absent * dailyWage;
+  const unpaidLeaveDed = unpaidLeave * dailyWage;
+  const net = salary - lateDed - absentDed - unpaidLeaveDed;
+  return { name, salary, month, daysInMonth, lastDay, present, absent, leave, unpaidLeave, weekoff, lateDays, lateDed, absentDed, unpaidLeaveDed, dailyWage, net };
+}
+let lastMySlip = null;
 async function loadStaffSalary() {
   const el = $("staffSalary");
   try {
@@ -403,43 +446,13 @@ async function loadStaffSalary() {
       try { saveSession(session); } catch (e) {}
     }
     if (!me.salary) { el.innerHTML = '<p class="muted">Your salary is not set yet. Ask the owner to add it in Staff management.</p>'; return; }
-    const [y, m] = month.split("-").map(Number);
-    const daysInMonth = new Date(y, m, 0).getDate();
-    const today = new Date();
-    const lastDay = (today.getFullYear() === y && today.getMonth() + 1 === m) ? today.getDate() : daysInMonth;
-    const att = r.attendance || [];
+        const att = r.attendance || [];
     const reqs = r.requests || [];
-    const byDay = {};
-    att.forEach(a => {
-            if (a["Staff"] !== staffName) return;
-      const key = a["Date"];
-      byDay[key] = byDay[key] || {};
-      if (a["Type"] === "Check In") { byDay[key].in = a["Time"]; byDay[key].late = a["Late"]; byDay[key].ded = Number(a["Deduction (Rs)"]) || 0; }
-    });
-    const reqByDay = expandLeaveReqs(reqs, staffName);
-    const startDay = (me.joiningDate && me.joiningDate.slice(0, 7) === month) ? Number(me.joiningDate.slice(8, 10)) : 1;
-    let present = 0, absent = 0, leave = 0, unpaidLeave = 0, weekoff = 0, lateDays = 0, dedTotal = 0;
-    for (let d = startDay; d <= lastDay; d++) {
-      const ds = month + "-" + String(d).padStart(2, "0");
-      const rec = byDay[ds];
-      const rq = reqByDay[ds];
-      if (rec && rec.in) {
-        present++;
-        // An approved half day leave excuses lateness for the half the staff works.
-        if (rec.late === "Yes" && !(rq && rq.half)) { lateDays++; dedTotal += rec.ded || 50; }
-      }
-      else if (rq && rq.half !== undefined) {
-        // Consecutive leave days: only the first day is paid, the rest are unpaid.
-        const frac = rq.half ? 0.5 : 1;
-        if (reqByDay[shiftDayStr(ds, -1)]) unpaidLeave += frac; else leave += frac;
-      }
-      else if (rq && rq.weekoff) { weekoff++; }
-      else { absent++; }
-    }
-    const dailyWage = Math.round(me.salary / daysInMonth);
-    const absentDed = absent * dailyWage;
-    const unpaidLeaveDed = unpaidLeave * dailyWage;
-    const net = me.salary - dedTotal - absentDed - unpaidLeaveDed;
+    const b = salaryBreakdown(staffName, me.salary, me.joiningDate, month, att, reqs);
+    lastMySlip = b;
+    const present = b.present, absent = b.absent, leave = b.leave, unpaidLeave = b.unpaidLeave,
+      weekoff = b.weekoff, lateDays = b.lateDays, dedTotal = b.lateDed,
+      dailyWage = b.dailyWage, absentDed = b.absentDed, unpaidLeaveDed = b.unpaidLeaveDed, net = b.net;
     el.innerHTML =
       '<div class="row"><span class="k">Basic salary</span><span class="v">Rs.' + me.salary + ' / month</span></div>' +
       '<div class="row"><span class="k">Present days</span><span class="v">' + present + '</span></div>' +
@@ -449,7 +462,8 @@ async function loadStaffSalary() {
       '<div class="row"><span class="k">Week off days (paid)</span><span class="v">' + weekoff + '</span></div>' +
       '<div class="row"><span class="k">Late days</span><span class="v">' + lateDays + ' (− Rs.' + dedTotal + ')</span></div>' +
       '<div class="row"><span class="k"><b>Net salary this month</b></span><span class="v"><b>Rs.' + net + '</b></span></div>' +
-      '<p class="muted" style="margin-top:8px">Counted up to today (' + todayISO() + '). Daily wage Rs.' + dailyWage + '.</p>';
+      '<p class="muted" style="margin-top:8px">Counted up to today (' + todayISO() + '). Daily wage Rs.' + dailyWage + '.</p>' +
+      '<button class="btn btn-blue" style="margin-top:10px" onclick="downloadMySlip()">Download Salary Slip (PDF)</button>';
   } catch (e) {
     el.innerHTML = '<p class="muted">Could not load salary. Check your internet.</p>';
   }
@@ -882,7 +896,7 @@ async function loadOwner() {
       '<div class="row"><span class="k">' + esc(x.name) + (x.role === "owner" ? " (Owner)" : "") + '</span><span class="v">' +
       (x.mobile ? esc(x.mobile) : "—") + (x.salary ? "<br><span class='muted'>Rs." + x.salary + "/month</span>" : "") +
       (x.joiningDate ? "<br><span class='muted'>Joined " + esc(x.joiningDate) + "</span>" : "") +
-      (x.role !== "owner" ? '<br><button class="btn btn-grey btn-small" onclick="editStaff(' + x.row + ')">Edit</button> <button class="btn btn-red btn-small" onclick="deleteStaff(' + x.row + ')">Delete</button>' : "") +
+      (x.role !== "owner" ? '<br><button class="btn btn-grey btn-small" onclick="editStaff(' + x.row + ')">Edit</button> <button class="btn btn-red btn-small" onclick="deleteStaff(' + x.row + ')">Delete</button> <button class="btn btn-blue btn-small" onclick="downloadSlipFor(' + x.row + ')">Slip</button>' : "") +
       "</span></div>"
     ).join("") || '<p class="muted">No staff yet.</p>';
   } catch (e) {
@@ -1132,7 +1146,124 @@ async function downloadExcel() {
   }
 }
 
-/* ---------------- boot ---------------- */
+// ---- Salary slip PDF (jsPDF, loaded from CDN) ----
+function monthName(ym) {
+  const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const p = ym.split("-");
+  return months[Number(p[1]) - 1] + " " + p[0];
+}
+function drawSlip(doc, b) {
+  const W = 210, mx = 15;
+  try { const logo = document.querySelector(".logo-img"); if (logo && logo.src) doc.addImage(logo.src, "PNG", mx, 10, 16, 16); } catch (e) {}
+  doc.setFont("helvetica", "bold"); doc.setFontSize(16);
+  doc.text("The Ultimate Mobiles", mx + 20, 18);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(9);
+  doc.text("360, Eswari Complex, Opp. Erode Main Road, Perundurai, Tamil Nadu 638052", mx + 20, 23);
+  doc.text("Phone: 96263 44472  |  9 AM - 10 PM Daily", mx + 20, 28);
+  let y = 38;
+  doc.setFont("helvetica", "bold"); doc.setFontSize(14);
+  doc.text("Salary Slip", mx, y);
+  doc.setDrawColor(150); doc.line(mx, y + 2, W - mx, y + 2);
+  y += 10;
+  doc.setFontSize(11);
+  [["Staff", b.name], ["Month", monthName(b.month)], ["Basic salary", "Rs." + b.salary + " / month"], ["Daily wage", "Rs." + b.dailyWage]].forEach(function (r) {
+    doc.setFont("helvetica", "bold"); doc.text(r[0] + ":", mx, y);
+    doc.setFont("helvetica", "normal"); doc.text(String(r[1]), mx + 38, y);
+    y += 7;
+  });
+  y += 4;
+  doc.setFillColor(230, 235, 245); doc.rect(mx, y - 5, W - 2 * mx, 8, "F");
+  doc.setFont("helvetica", "bold"); doc.setFontSize(10);
+  doc.text("Description", mx + 2, y);
+  doc.text("Days", 130, y);
+  doc.text("Amount", 165, y);
+  y += 8;
+  doc.setFont("helvetica", "normal");
+  [
+    ["Present days", fmtDays(b.present), ""],
+    ["Absent days", fmtDays(b.absent), b.absent ? "- Rs." + b.absentDed : ""],
+    ["Leave days (paid)", fmtDays(b.leave), ""],
+    ["Unpaid leave days", fmtDays(b.unpaidLeave), b.unpaidLeave ? "- Rs." + b.unpaidLeaveDed : ""],
+    ["Week off days (paid)", fmtDays(b.weekoff), ""],
+    ["Late days", fmtDays(b.lateDays), b.lateDays ? "- Rs." + b.lateDed : ""]
+  ].forEach(function (r) {
+    doc.text(r[0], mx + 2, y);
+    doc.text(r[1], 130, y);
+    if (r[2]) doc.text(r[2], 165, y);
+    y += 7;
+  });
+  doc.setDrawColor(150); doc.line(mx, y - 2, W - mx, y - 2);
+  y += 6;
+  doc.setFont("helvetica", "bold"); doc.setFontSize(12);
+  doc.text("Net salary", mx + 2, y);
+  doc.text("Rs." + b.net, 165, y);
+  y += 14;
+  doc.setFont("helvetica", "normal"); doc.setFontSize(9);
+  doc.text("Counted up to " + b.month + "-" + String(b.lastDay).padStart(2, "0") + ".", mx, y);
+  y += 18;
+  doc.text("Owner signature", mx, y);
+  doc.text("Staff signature", 140, y);
+  y += 8;
+  doc.setDrawColor(120);
+  doc.line(mx, y, mx + 45, y);
+  doc.line(140, y, 185, y);
+}
+function newSlipDoc() {
+  if (!window.jspdf || !window.jspdf.jsPDF) return null;
+  return new window.jspdf.jsPDF();
+}
+function slipFileName(name, month) {
+  return "Salary-Slip-" + String(name).replace(/[^A-Za-z0-9]+/g, "-") + "-" + month + ".pdf";
+}
+async function downloadMySlip() {
+  if (!lastMySlip) { showMsg("Salary not loaded yet.", "err"); return; }
+  const doc = newSlipDoc();
+  if (!doc) { showMsg("Could not load the PDF tool. Check your internet and try again.", "err"); return; }
+  drawSlip(doc, lastMySlip);
+  doc.save(slipFileName(lastMySlip.name, lastMySlip.month));
+  showMsg("Salary slip downloaded.", "ok");
+}
+async function downloadSlipFor(row) {
+  const s = (staffCache || []).find(x => x.row === row);
+  if (!s) { showMsg("Staff not found. Refresh the page and try again.", "err"); return; }
+  if (!s.salary) { showMsg("Salary is not set for " + s.name + " yet.", "err"); return; }
+  const month = $("reportMonth").value || todayISO().slice(0, 7);
+  const doc = newSlipDoc();
+  if (!doc) { showMsg("Could not load the PDF tool. Check your internet and try again.", "err"); return; }
+  showMsg("Building salary slip…", "ok");
+  try {
+    const r = await api("listMonth", { mobile: session.mobile, password: session.password, month: month });
+    if (!r.ok) { showMsg(esc(r.error || "Could not load the month."), "err"); return; }
+    const b = salaryBreakdown(s.name, s.salary, s.joiningDate, month, r.attendance || [], r.requests || []);
+    drawSlip(doc, b);
+    doc.save(slipFileName(s.name, month));
+    showMsg("Salary slip downloaded for " + s.name + ".", "ok");
+  } catch (e) {
+    showMsg("Could not build the salary slip. Check your internet and try again.", "err");
+  }
+}
+async function downloadAllSlips() {
+  const month = $("reportMonth").value;
+  if (!month) { showMsg("Pick a month first.", "err"); return; }
+  const doc = newSlipDoc();
+  if (!doc) { showMsg("Could not load the PDF tool. Check your internet and try again.", "err"); return; }
+  showMsg("Building salary slips…", "ok");
+  try {
+    const r = await api("listMonth", { mobile: session.mobile, password: session.password, month: month });
+    if (!r.ok) { showMsg(esc(r.error || "Could not load the month."), "err"); return; }
+    const staff = (r.staff || []).filter(s => s.salary);
+    if (!staff.length) { showMsg("No staff with a salary set for this month.", "err"); return; }
+    staff.forEach((s, i) => {
+      if (i > 0) doc.addPage();
+      drawSlip(doc, salaryBreakdown(s.name, s.salary, s.joiningDate, month, r.attendance || [], r.requests || []));
+    });
+    doc.save("TUM-Salary-Slips-" + month + ".pdf");
+    showMsg("Salary slips downloaded: TUM-Salary-Slips-" + month + ".pdf", "ok");
+  } catch (e) {
+    showMsg("Could not build the salary slips. Check your internet and try again.", "err");
+  }
+}
+  /* ---------------- boot ---------------- */
 (function boot() {
   if (!isConfigured()) $("setupNotice").classList.remove("hidden");
   const d = todayISO();
