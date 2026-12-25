@@ -556,6 +556,12 @@ function enterOwner() {
   if (ownerTimer) clearInterval(ownerTimer);
   ownerTimer = setInterval(() => { if (session && session.role === "owner") loadOwner(); }, 20000);
 }
+function selfieThumb(url) {
+  if (!url || url === "photo attached") return "";
+  const m = String(url).match(/\/d\/([^\/\?]+)/);
+  if (!m) return ' <a href="' + esc(url) + '" target="_blank">📷 Photo</a>';
+  return ' <a href="' + esc(url) + '" target="_blank"><img src="https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w200" alt="Selfie photo" style="width:64px;height:64px;object-fit:cover;border-radius:8px;vertical-align:middle;border:1px solid #dfe4ee"></a>';
+}
 async function loadOwner() {
   try {
     const r = await api("listToday", { mobile: session.mobile, password: session.password });
@@ -572,7 +578,7 @@ async function loadOwner() {
     $("todayReport").innerHTML = recs.length ? recs.map(x =>
       '<div class="row"><span class="k">' + esc(x["Staff"]) + " — " + esc(x["Type"]) + '</span><span class="v">' + esc(x["Time"]) +
       (x["Late"] === "Yes" ? ' <span class="pill late">Late</span>' : "") +
-      (x["Deduction (Rs)"] ? " − Rs." + x["Deduction (Rs)"] : "") + "</span></div>"
+            (x["Deduction (Rs)"] ? " − Rs." + x["Deduction (Rs)"] : "") + selfieThumb(x["Selfie"]) + "</span></div>"
     ).join("") : '<p class="muted">No attendance marked today yet.</p>';
     // Owner acknowledgement: banner for check-ins the owner has not seen yet
     let seen = [];
