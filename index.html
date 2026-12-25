@@ -355,7 +355,14 @@ async function loadStaffSalary() {
     const month = todayISO().slice(0, 7);
     const r = await api("mySalary", { mobile: session.mobile, password: session.password, month: month });
     if (!r.ok) { el.innerHTML = '<p class="muted">' + esc(r.error || "Could not load salary.") + "</p>"; return; }
-    const me = r.staff;
+        const me = r.staff;
+    // Match attendance by the name the server just resolved for this mobile number, not the name stored on this phone at login.
+    const staffName = me.name || session.name;
+    if (me.name && me.name !== session.name) {
+      session.name = me.name;
+      const sn = $("staffName"); if (sn) sn.textContent = me.name;
+      try { saveSession(session); } catch (e) {}
+    }
     if (!me.salary) { el.innerHTML = '<p class="muted">Your salary is not set yet. Ask the owner to add it in Staff management.</p>'; return; }
     const [y, m] = month.split("-").map(Number);
     const daysInMonth = new Date(y, m, 0).getDate();
@@ -365,14 +372,14 @@ async function loadStaffSalary() {
     const reqs = r.requests || [];
     const byDay = {};
     att.forEach(a => {
-      if (a["Staff"] !== session.name) return;
+            if (a["Staff"] !== staffName) return;
       const key = a["Date"];
       byDay[key] = byDay[key] || {};
       if (a["Type"] === "Check In") { byDay[key].in = a["Time"]; byDay[key].late = a["Late"]; byDay[key].ded = Number(a["Deduction (Rs)"]) || 0; }
     });
     const reqByDay = {};
     reqs.forEach(q => {
-      if (q["Staff"] !== session.name || q["Status"] !== "Approved") return;
+            if (q["Staff"] !== staffName || q["Status"] !== "Approved") return;
       reqByDay[q["Date"]] = q["Type"];
     });
     const startDay = (me.joiningDate && me.joiningDate.slice(0, 7) === month) ? Number(me.joiningDate.slice(8, 10)) : 1;
@@ -404,30 +411,37 @@ async function loadStaffSalary() {
 }
 async function loadStaffToday() {
   try {
-    const r = await api("listToday", { mobile: session.mobile, password: session.password });
-    const me = (r.live || []).find(x => x.name === session.name);
-    const recs = (r.records || []).filter(x => x["Staff"] === session.name);
-    const inRec = recs.find(x => x["Type"] === "Check In");
-    const outRec = recs.find(x => x["Type"] === "Check Out");
+    const r = await api("myToday", { mobile: session.mobile, password: session.password });
+    if (!r.ok) { $("staffToday").innerHTML = '<p class="muted">' + esc(r.error || "Could not load today's status.") + "</p>"; return; }
+    // The name on file may have changed since this phone logged in (owner renamed, deleted and re-added the staff member) — use the name the server just resolved for this mobile number, so the check-in shows for every staff member.
+    if (r.name && r.name !== session.name) {
+      session.name = r.name;
+      $("staffName").textContent = r.name;
+      try { saveSession(session); } catch (e) {}
+    }
+    const inRec = r.inRec, outRec = r.outRec;
     let html = "";
     if (inRec) {
       html += '<div class="row"><span class="k">Check-in</span><span class="v">' + esc(inRec["Time"]) + " " +
-        (inRec["Late"] === "Yes" ? '<span class="pill late">Late − Rs.50</span>' : '<span class="pill ontime">On time</span>') + "</span></div>";
+        (inRec["Late"] === "Yes" ? '<span class="pill late">Late \u2212 Rs.50</span>' : '<span class="pill ontime">On time</span>') + "</span></div>" +
+        '<div class="row"><span class="k">Your photo</span><span class="v">' + selfieThumb(inRec["Selfie"]) + "</span></div>";
     } else {
       html += '<div class="row"><span class="k">Check-in</span><span class="v">Not marked yet</span></div>';
     }
-    if (outRec) html += '<div class="row"><span class="k">Check-out</span><span class="v">' + esc(outRec["Time"]) + "</span></div>";
-    else if (inRec) html += '<div class="row"><span class="k">Check-out</span><span class="v">Not yet</span></div>';
+    if (outRec) {
+      html += '<div class="row"><span class="k">Check-out</span><span class="v">' + esc(outRec["Time"]) + "</span></div>" +
+        '<div class="row"><span class="k">Your photo</span><span class="v">' + selfieThumb(outRec["Selfie"]) + "</span></div>";
+    } else if (inRec) html += '<div class="row"><span class="k">Check-out</span><span class="v">Not yet</span></div>';
     $("staffToday").innerHTML = html;
     // Persistent check-in / check-out confirmation for the staff member
     const ack = $("staffAck");
     if (outRec) {
-      ack.innerHTML = "✅ Check Out Successful<br>" + esc(session.name) + " — Today " + esc(outRec["Time"]);
+      ack.innerHTML = "\u2705 Check Out Successful<br>" + esc(session.name) + " \u2014 Today " + esc(outRec["Time"]);
       ack.className = "msg ok";
       ack.style.fontSize = "16px"; ack.style.textAlign = "center";
     } else if (inRec) {
-      ack.innerHTML = "✅ Check In Successful<br>" + esc(session.name) + " — Today " + esc(inRec["Time"]) +
-        (inRec["Late"] === "Yes" ? "<br>Late — Rs.50 deducted today" : "<br>On time");
+      ack.innerHTML = "\u2705 Check In Successful<br>" + esc(session.name) + " \u2014 Today " + esc(inRec["Time"]) +
+        (inRec["Late"] === "Yes" ? "<br>Late \u2014 Rs.50 deducted today" : "<br>On time");
       ack.className = "msg " + (inRec["Late"] === "Yes" ? "warn" : "ok");
       ack.style.fontSize = "16px"; ack.style.textAlign = "center";
     } else {
@@ -436,13 +450,12 @@ async function loadStaffToday() {
     const rem = $("staffReminder");
     if (!inRec) {
       rem.classList.remove("hidden");
-      rem.textContent = "⏰ You have not marked today's attendance yet. Check in before 9:15 AM to avoid the Rs.50 late deduction.";
+      rem.textContent = "\u23f0 You have not marked today's attendance yet. Check in before 9:15 AM to avoid the Rs.50 late deduction.";
     } else if (!outRec) {
       rem.classList.remove("hidden");
-      rem.textContent = "✅ Checked in at " + inRec["Time"] + ". Don't forget to check out when you leave.";
+      rem.textContent = "\u2705 Checked in at " + inRec["Time"] + ". Don't forget to check out when you leave.";
     } else { rem.classList.add("hidden"); }
-            updateCircle(!!inRec, !!outRec, inRec ? inRec["Time"] : "", outRec ? outRec["Time"] : "");
-    if (me) { /* live status available if needed */ }
+    updateCircle(!!inRec, !!outRec, inRec ? inRec["Time"] : "", outRec ? outRec["Time"] : "");
   } catch (e) {
     $("staffToday").innerHTML = '<p class="muted">Could not load today\'s status. Check your internet.</p>';
   }
