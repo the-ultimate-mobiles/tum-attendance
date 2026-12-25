@@ -171,6 +171,7 @@
       <span class="who">Owner — The Ultimate Mobiles</span>
       <button onclick="logout()">Logout</button>
     </div>
+    <div id="ownerAck" class="msg ok hidden" style="margin-bottom:12px"></div>
 
     <div class="card">
       <h2>&#128308; Live Status — <span id="ownerDate"></span></h2>
@@ -241,6 +242,7 @@ const GRACE_END = "09:15";
 /* ---------------- state ---------------- */
 let session = null; // {name, mobile, role, password}
 try { session = JSON.parse(localStorage.getItem("tum_session") || "null"); } catch (e) { session = null; }
+let ownerTimer = null;
 
 /* ---------------- helpers ---------------- */
 function $(id) { return document.getElementById(id); }
@@ -277,6 +279,7 @@ function saveSession(s) {
   try { localStorage.setItem("tum_session", JSON.stringify(s)); } catch (e) {}
 }
 function logout() {
+  if (ownerTimer) { clearInterval(ownerTimer); ownerTimer = null; }
   session = null;
   try { localStorage.removeItem("tum_session"); } catch (e) {}
   $("password").value = "";
@@ -535,6 +538,8 @@ function enterOwner() {
   $("reportMonth").value = todayISO().slice(0, 7);
   showView("view-owner");
   loadOwner();
+  if (ownerTimer) clearInterval(ownerTimer);
+  ownerTimer = setInterval(() => { if (session && session.role === "owner") loadOwner(); }, 20000);
 }
 async function loadOwner() {
   try {
@@ -554,6 +559,18 @@ async function loadOwner() {
       (x["Late"] === "Yes" ? ' <span class="pill late">Late</span>' : "") +
       (x["Deduction (Rs)"] ? " − Rs." + x["Deduction (Rs)"] : "") + "</span></div>"
     ).join("") : '<p class="muted">No attendance marked today yet.</p>';
+    // Owner acknowledgement: banner for check-ins the owner has not seen yet
+    let seen = [];
+    try { seen = JSON.parse(localStorage.getItem("tum_seen_" + todayISO()) || "[]"); } catch (e) { seen = []; }
+    const fresh = recs.filter(x => seen.indexOf(x["Staff"] + "|" + x["Type"] + "|" + x["Time"]) === -1);
+    if (fresh.length) {
+      const f = fresh[fresh.length - 1];
+      const ack = $("ownerAck");
+      ack.innerHTML = "✅ " + esc(f["Staff"]) + " marked attendance (" + esc(f["Type"]) + ") — Today " + esc(f["Time"]) + ' <button class="btn btn-green btn-small" style="margin-left:8px" onclick="ackSeen()">Seen ✓</button>';
+      ack.classList.remove("hidden");
+    } else {
+      $("ownerAck").classList.add("hidden");
+    }
   } catch (e) {
     $("liveStatus").innerHTML = '<p class="muted">Could not load. Check your internet.</p>';
     $("todayReport").innerHTML = "";
@@ -583,6 +600,15 @@ async function loadOwner() {
   } catch (e) {
     $("staffList").innerHTML = '<p class="muted">Could not load staff list.</p>';
   }
+}
+async function ackSeen() {
+  try {
+    const r = await api("listToday", { mobile: session.mobile, password: session.password });
+    const recs = r.records || [];
+    const seen = recs.map(x => x["Staff"] + "|" + x["Type"] + "|" + x["Time"]);
+    localStorage.setItem("tum_seen_" + todayISO(), JSON.stringify(seen));
+  } catch (e) {}
+  $("ownerAck").classList.add("hidden");
 }
 let staffCache = [];
 function editStaff(row) {
