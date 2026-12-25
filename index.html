@@ -916,8 +916,7 @@ async function loadOwner() {
     $("pendingList").innerHTML = list.length ? list.map(x => {
       const isLv = x["Type"] === "Leave" || x["Type"] === "Half Day Leave";
       const range = (isLv && x["From"] && x["From"] !== x["Date"]) ? esc(x["Date"]) + " to " + esc(x["From"]) : esc(x["Date"]);
-      return
-      '<div class="req"><b>' + esc(x["Staff"]) + " — " + esc(x["Type"]) + '</b>' +
+      return '<div class="req"><b>' + esc(x["Staff"]) + " — " + esc(x["Type"]) + '</b>' +
       '<div class="meta">Date: ' + range + "<br>Details: " + esc(x["Details"]) + "</div>" +
       '<button class="btn btn-green btn-small" onclick="decideRequest(' + x._row + ', \'Approved\')">Approve</button>' +
       '<button class="btn btn-red btn-small" onclick="decideRequest(' + x._row + ', \'Rejected\')">Reject</button></div>';
