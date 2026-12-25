@@ -492,7 +492,11 @@ async function doCheckIn() {
       showMsg("You are " + Math.round(d) + "m from the shop. Check-in works only within 100 metres of the shop. Please come to the shop and try again.", "err");
       $("btnCheckIn").disabled = false; return;
     }
-    const selfie = await readSelfie();
+        const selfie = await readSelfie();
+    if (!selfie) {
+      showMsg("Take a selfie first — photo is compulsory for check-in.", "err");
+      $("btnCheckIn").disabled = false; return;
+    }
     const r = await api("checkin", { mobile: session.mobile, password: session.password, latitude: pos.latitude, longitude: pos.longitude, selfieBase64: selfie });
     if (!r.ok) { showMsg(esc(r.error || "Check-in failed."), "err"); $("btnCheckIn").disabled = false; return; }
     showMsg("✅ " + esc(r.message || "Checked in."), r.late ? "warn" : "ok");
