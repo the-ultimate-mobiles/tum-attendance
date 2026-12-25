@@ -158,13 +158,18 @@
       <h2>Apply for Leave / Permission / Week Off</h2>
       <label>Request type</label>
       <select id="reqType" onchange="reqTypeChanged()">
-        <option value="Leave">Leave (full day)</option>
+                <option value="Leave">Leave (full day)</option>
+        <option value="Half Day Leave">Half Day Leave</option>
         <option value="Permission">Permission — 1 hour grace (morning)</option>
         <option value="Week Off">Week Off date</option>
       </select>
       <div id="reqLeaveFields">
         <label>Date</label>
         <input id="reqDate" type="date">
+        <div id="reqEndDateRow" class="hidden">
+          <label>End date (for more than one day)</label>
+          <input id="reqEndDate" type="date">
+        </div>
         <label>Reason</label>
         <input id="reqReason" type="text" placeholder="e.g. Family function">
       </div>
@@ -351,6 +356,38 @@ function enterStaff() {
 }
 /* Same salary maths as the owner's monthly Excel: net = basic − late
    deduction (Rs.50 per late day) − absent days × daily wage. */
+// Shift a yyyy-MM-dd date by n days (local dates, no UTC shift).
+function shiftDayStr(ds, n) {
+  const p = ds.split("-").map(Number);
+  const d = new Date(p[0], p[1] - 1, p[2]);
+  d.setDate(d.getDate() + n);
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+// Expand approved leave requests into a per-day map: ds -> { half: bool } or { weekoff: true }.
+// A multi-day leave (Date = start, From = end) expands to every day in its range.
+function expandLeaveReqs(reqs, staffName) {
+  const byDay = {};
+  reqs.forEach(q => {
+    if (q["Staff"] !== staffName || q["Status"] !== "Approved") return;
+    const t = q["Type"];
+    if (t === "Leave" || t === "Half Day Leave") {
+      const half = t === "Half Day Leave";
+      let cur = String(q["Date"]);
+      const end = String(q["From"] || q["Date"]);
+      let guard = 0;
+      while (cur <= end && guard < 366) {
+        byDay[cur] = { half: half };
+        cur = shiftDayStr(cur, 1);
+        guard++;
+      }
+    } else if (t === "Week Off") {
+      byDay[q["Date"]] = { weekoff: true };
+    }
+  });
+  return byDay;
+}
+// "1" or "1.5" — trims a trailing .0 for day counts that can be halves.
+function fmtDays(n) { return (Math.round(n * 10) / 10).toString(); }
 async function loadStaffSalary() {
   const el = $("staffSalary");
   try {
@@ -379,30 +416,36 @@ async function loadStaffSalary() {
       byDay[key] = byDay[key] || {};
       if (a["Type"] === "Check In") { byDay[key].in = a["Time"]; byDay[key].late = a["Late"]; byDay[key].ded = Number(a["Deduction (Rs)"]) || 0; }
     });
-    const reqByDay = {};
-    reqs.forEach(q => {
-            if (q["Staff"] !== staffName || q["Status"] !== "Approved") return;
-      reqByDay[q["Date"]] = q["Type"];
-    });
+    const reqByDay = expandLeaveReqs(reqs, staffName);
     const startDay = (me.joiningDate && me.joiningDate.slice(0, 7) === month) ? Number(me.joiningDate.slice(8, 10)) : 1;
-    let present = 0, absent = 0, leave = 0, weekoff = 0, lateDays = 0, dedTotal = 0;
+    let present = 0, absent = 0, leave = 0, unpaidLeave = 0, weekoff = 0, lateDays = 0, dedTotal = 0;
     for (let d = startDay; d <= lastDay; d++) {
       const ds = month + "-" + String(d).padStart(2, "0");
       const rec = byDay[ds];
       const rq = reqByDay[ds];
-      if (rec && rec.in) { present++; if (rec.late === "Yes") { lateDays++; dedTotal += rec.ded || 50; } }
-      else if (rq && rq.indexOf("Leave") === 0) { leave++; }
-      else if (rq && rq.indexOf("Week Off") === 0) { weekoff++; }
+      if (rec && rec.in) {
+        present++;
+        // An approved half day leave excuses lateness for the half the staff works.
+        if (rec.late === "Yes" && !(rq && rq.half)) { lateDays++; dedTotal += rec.ded || 50; }
+      }
+      else if (rq && rq.half !== undefined) {
+        // Consecutive leave days: only the first day is paid, the rest are unpaid.
+        const frac = rq.half ? 0.5 : 1;
+        if (reqByDay[shiftDayStr(ds, -1)]) unpaidLeave += frac; else leave += frac;
+      }
+      else if (rq && rq.weekoff) { weekoff++; }
       else { absent++; }
     }
     const dailyWage = Math.round(me.salary / daysInMonth);
     const absentDed = absent * dailyWage;
-    const net = me.salary - dedTotal - absentDed;
+    const unpaidLeaveDed = unpaidLeave * dailyWage;
+    const net = me.salary - dedTotal - absentDed - unpaidLeaveDed;
     el.innerHTML =
       '<div class="row"><span class="k">Basic salary</span><span class="v">Rs.' + me.salary + ' / month</span></div>' +
       '<div class="row"><span class="k">Present days</span><span class="v">' + present + '</span></div>' +
       '<div class="row"><span class="k">Absent days</span><span class="v">' + absent + ' (− Rs.' + absentDed + ')</span></div>' +
-      '<div class="row"><span class="k">Leave days (paid)</span><span class="v">' + leave + '</span></div>' +
+      '<div class="row"><span class="k">Leave days (paid)</span><span class="v">' + fmtDays(leave) + '</span></div>' +
+      '<div class="row"><span class="k">Unpaid leave days</span><span class="v">' + fmtDays(unpaidLeave) + (unpaidLeave ? ' (− Rs.' + unpaidLeaveDed + ')' : '') + '</span></div>' +
       '<div class="row"><span class="k">Week off days (paid)</span><span class="v">' + weekoff + '</span></div>' +
       '<div class="row"><span class="k">Late days</span><span class="v">' + lateDays + ' (− Rs.' + dedTotal + ')</span></div>' +
       '<div class="row"><span class="k"><b>Net salary this month</b></span><span class="v"><b>Rs.' + net + '</b></span></div>' +
@@ -433,6 +476,7 @@ async function loadStaffToday() {
     } else {
       html += '<div class="row"><span class="k">Check-in</span><span class="v">Not marked yet</span></div>';
       if (leaveState === "pending") html += '<div class="row"><span class="k">Leave</span><span class="v"><span class="pill wait">Waiting for approval</span></span></div>';
+      if (leaveState === "half") html += '<div class="row"><span class="k">Leave</span><span class="v"><span class="pill leave">Half Day Leave</span></span></div>';
     }
     if (outRec) {
       html += '<div class="row"><span class="k">Check-out</span><span class="v">' + esc(outRec["Time"]) + "</span></div>" +
@@ -685,6 +729,7 @@ function reqTypeChanged() {
   const t = $("reqType").value;
   $("reqLeaveFields").classList.toggle("hidden", t === "Permission");
   $("reqPermFields").classList.toggle("hidden", t !== "Permission");
+  $("reqEndDateRow").classList.toggle("hidden", t !== "Leave");
 }
 async function submitRequest() {
   const type = $("reqType").value;
@@ -694,6 +739,18 @@ async function submitRequest() {
     const f = $("reqPermFrom").value, to = $("reqPermTo").value;
     if (!date || !f || !to) { showMsg("Pick the date, from time and to time for the permission.", "err"); return; }
     details = f + "-" + to; from = f;
+  } else if (type === "Leave") {
+    date = $("reqDate").value;
+    const end = $("reqEndDate").value || date;
+    const reason = $("reqReason").value.trim();
+    if (!date) { showMsg("Pick a start date for the leave.", "err"); return; }
+    if (end < date) { showMsg("End date must be on or after the start date.", "err"); return; }
+    details = reason; from = end;
+  } else if (type === "Half Day Leave") {
+    date = $("reqDate").value;
+    const reason = $("reqReason").value.trim();
+    if (!date) { showMsg("Pick a date for the half day leave.", "err"); return; }
+    details = reason; from = date;
   } else {
     date = $("reqDate").value;
     const reason = $("reqReason").value.trim();
@@ -771,6 +828,7 @@ async function loadOwner() {
       const pill = x.status === "In Shop" ? '<span class="pill in">In Shop</span>'
         : x.status === "Checked Out" ? '<span class="pill out">Checked Out</span>'
         : x.status === "Leave" ? '<span class="pill leave">Leave approved</span>'
+        : x.status === "Half Day Leave" ? '<span class="pill leave">Half Day Leave</span>'
         : x.status === "Waiting for approval" ? '<span class="pill wait">Waiting for approval</span>'
         : '<span class="pill not">Not Arrived</span>';
             return '<div class="row"><span class="k">' + esc(x.name) +
@@ -805,12 +863,15 @@ async function loadOwner() {
   try {
     const r = await api("listRequests", { mobile: session.mobile, password: session.password });
     const list = r.requests || [];
-    $("pendingList").innerHTML = list.length ? list.map(x =>
+    $("pendingList").innerHTML = list.length ? list.map(x => {
+      const isLv = x["Type"] === "Leave" || x["Type"] === "Half Day Leave";
+      const range = (isLv && x["From"] && x["From"] !== x["Date"]) ? esc(x["Date"]) + " to " + esc(x["From"]) : esc(x["Date"]);
+      return
       '<div class="req"><b>' + esc(x["Staff"]) + " — " + esc(x["Type"]) + '</b>' +
-      '<div class="meta">Date: ' + esc(x["Date"]) + "<br>Details: " + esc(x["Details"]) + "</div>" +
+      '<div class="meta">Date: ' + range + "<br>Details: " + esc(x["Details"]) + "</div>" +
       '<button class="btn btn-green btn-small" onclick="decideRequest(' + x._row + ', \'Approved\')">Approve</button>' +
-      '<button class="btn btn-red btn-small" onclick="decideRequest(' + x._row + ', \'Rejected\')">Reject</button></div>'
-    ).join("") : '<p class="muted">No pending requests.</p>';
+      '<button class="btn btn-red btn-small" onclick="decideRequest(' + x._row + ', \'Rejected\')">Reject</button></div>';
+    }).join("") : '<p class="muted">No pending requests.</p>';
   } catch (e) {
     $("pendingList").innerHTML = '<p class="muted">Could not load requests.</p>';
   }
@@ -1002,30 +1063,60 @@ async function downloadExcel() {
     const reqByStaffDay = {};
     reqs.forEach(q => {
       if (q["Status"] !== "Approved") return;
-      reqByStaffDay[q["Staff"] + "|" + q["Date"]] = q["Type"] + (q["Details"] ? " (" + q["Details"] + ")" : "");
+      const t = q["Type"];
+      if (t === "Leave" || t === "Half Day Leave") {
+        const half = t === "Half Day Leave";
+        const s = String(q["Date"]), e = String(q["From"] || q["Date"]);
+        let label = t;
+        if (e !== s) label += " (" + s + " to " + e + ")";
+        if (q["Details"]) label += " (" + q["Details"] + ")";
+        let cur = s, guard = 0;
+        while (cur <= e && guard < 366) {
+          reqByStaffDay[q["Staff"] + "|" + cur] = { half: half, note: label };
+          cur = shiftDayStr(cur, 1);
+          guard++;
+        }
+      } else if (t === "Week Off") {
+        reqByStaffDay[q["Staff"] + "|" + q["Date"]] = { weekoff: true, note: t + (q["Details"] ? " (" + q["Details"] + ")" : "") };
+      }
     });
     const sheets = [];
     // Summary
-    const summary = [["Staff", "Salary (Rs/month)", "Present Days", "Absent Days", "Leave Days", "Week Off Days", "Late Days", "Late Deduction (Rs)", "Net Salary (Rs)"]];
+    const summary = [["Staff", "Salary (Rs/month)", "Present Days", "Absent Days", "Leave Days (paid)", "Unpaid Leave Days", "Week Off Days", "Late Days", "Late Deduction (Rs)", "Net Salary (Rs)"]];
     const perStaffSheets = [];
     staff.forEach(s => {
       const daily = [["Date", "Status", "Check-In", "Check-Out", "Late", "Deduction (Rs)", "Note"]];
       const startDay = (s.joiningDate && s.joiningDate.slice(0, 7) === month) ? Number(s.joiningDate.slice(8, 10)) : 1;
-      let present = 0, absent = 0, leave = 0, weekoff = 0, lateDays = 0, dedTotal = 0;
+      const dailyWage = s.salary ? Math.round(s.salary / daysInMonth) : 0;
+      let present = 0, absent = 0, leave = 0, unpaidLeave = 0, weekoff = 0, lateDays = 0, lateDed = 0, unpaidLeaveDed = 0;
       for (let d = startDay; d <= lastDay; d++) {
         const ds = month + "-" + String(d).padStart(2, "0");
         const rec = byStaffDay[s.name + "|" + ds];
         const rq = reqByStaffDay[s.name + "|" + ds];
-        let status, note = rq || "";
-        if (rec && rec.in) { status = "Present"; present++; if (rec.late === "Yes") { lateDays++; dedTotal += rec.ded || 50; } }
-        else if (rq && rq.indexOf("Leave") === 0) { status = "Leave"; leave++; }
-        else if (rq && rq.indexOf("Week Off") === 0) { status = "Week Off"; weekoff++; }
+        let status, note = rq ? (rq.note || "") : "", ded = 0, lateTxt = "";
+        if (rec && rec.in) {
+          status = "Present"; present++;
+          const isLate = rec.late === "Yes" && !(rq && rq.half);
+          lateTxt = isLate ? "Yes" : "No";
+          if (isLate) { lateDays++; ded = rec.ded || 50; lateDed += ded; }
+        }
+        else if (rq && rq.half !== undefined) {
+          const frac = rq.half ? 0.5 : 1;
+          if (reqByStaffDay[s.name + "|" + shiftDayStr(ds, -1)]) {
+            status = rq.half ? "Half Day Leave (unpaid)" : "Leave (unpaid)";
+            unpaidLeave += frac; ded = frac * dailyWage; unpaidLeaveDed += ded;
+          } else {
+            status = rq.half ? "Half Day Leave" : "Leave";
+            leave += frac;
+          }
+        }
+        else if (rq && rq.weekoff) { status = "Week Off"; weekoff++; }
         else { status = "Absent"; absent++; }
-        daily.push([ds, status, rec ? (rec.in || "") : "", rec ? (rec.out || "") : "", rec ? (rec.late || "No") : "", rec ? (rec.ded || 0) : 0, note]);
+        daily.push([ds, status, rec ? (rec.in || "") : "", rec ? (rec.out || "") : "", lateTxt, ded, note]);
       }
-      const dailyWage = s.salary ? Math.round(s.salary / daysInMonth) : 0;
-      const net = s.salary - dedTotal - absent * dailyWage;
-      summary.push([s.name, s.salary, present, absent, leave, weekoff, lateDays, dedTotal, net]);
+      const absentDed = absent * dailyWage;
+      const net = s.salary - lateDed - unpaidLeaveDed - absentDed;
+      summary.push([s.name, s.salary, present, absent, fmtDays(leave), fmtDays(unpaidLeave), weekoff, lateDays, lateDed, net]);
       perStaffSheets.push({ name: s.name.slice(0, 31), rows: daily });
     });
     sheets.push({ name: "Summary", rows: summary });
@@ -1045,7 +1136,7 @@ async function downloadExcel() {
 (function boot() {
   if (!isConfigured()) $("setupNotice").classList.remove("hidden");
   const d = todayISO();
-  $("reqDate").value = d; $("reqPermDate").value = d;
+    $("reqDate").value = d; $("reqPermDate").value = d; $("reqEndDate").value = d;
   if (session) {
     if (session.role === "owner") enterOwner();
     else enterStaff();
