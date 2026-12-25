@@ -636,7 +636,7 @@ async function loadOwner() {
       const pill = x.status === "In Shop" ? '<span class="pill in">In Shop</span>'
         : x.status === "Checked Out" ? '<span class="pill out">Checked Out</span>'
         : '<span class="pill not">Not Arrived</span>';
-      return '<div class="row"><span class="k">' + esc(x.name) + '</span><span class="v">' + pill +
+      return '<div class="row"><span class="k">' + esc(x.name) + (x.selfie ? "<br>" + selfieThumb(x.selfie) : "") + '</span><span class="v">' + pill +
         (x.inTime ? "<br><span class='muted'>In " + esc(x.inTime) + (x.outTime ? " • Out " + esc(x.outTime) : "") + "</span>" : "") +
         (x.deduction ? "<br><span class='muted'>Late − Rs." + x.deduction + "</span>" : "") + "</span></div>";
     }).join("") : '<p class="muted">No staff found. Fill the Staff sheet first.</p>';
