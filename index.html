@@ -52,7 +52,13 @@
   .row .k { color: var(--muted); }
   .row .v { font-weight: 600; text-align: right; }
   .big-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .big-btns .btn { font-size: 18px; padding: 20px 10px; margin-top: 0; }
+    .big-btns .btn { font-size: 18px; padding: 20px 10px; margin-top: 0; }
+  .att-circle { width: 190px; height: 190px; border-radius: 50%; border: none; font-size: 26px; font-weight: 800; color: #fff; margin: 12px auto 8px; display: block; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.28); }
+  .att-circle:active { transform: scale(.96); }
+  .att-in { background: radial-gradient(circle at 35% 30%, #2fbf5a, #0f7a33); }
+  .att-out { background: radial-gradient(circle at 35% 30%, #ff7a45, #c0392b); }
+  .att-done { background: radial-gradient(circle at 35% 30%, #9aa5b1, #5b6b7a); }
+  .att-circle:disabled { cursor: default; opacity: .9; }
   .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
   .topbar .who { font-size: 15px; font-weight: 700; }
   .topbar button { padding: 8px 12px; font-size: 13px; border: 1px solid var(--line); background: #fff; border-radius: 8px; cursor: pointer; }
@@ -123,28 +129,24 @@
       <p class="muted" style="margin-top:10px">Same calculation as the owner's monthly report: late days deduct Rs.50 each, absent days deduct one day's wage. Approved leave and week off are paid.</p>
     </div>
 
-    <div class="card">
+        <div class="card" style="text-align:center">
       <h2>Mark Attendance</h2>
-      <p class="muted">Check-in works only within <b>100 metres</b> of the shop.
-      Take a selfie when you check in. Check-in up to <b>9:15 AM</b> is on time;
-      after 9:15 AM it is Late and <b>Rs.50</b> is deducted from that day's salary.</p>
-            <label>Selfie (front camera)</label>
-      <button class="btn" id="btnSelfie" onclick="startCamera()" style="margin-top:4px">📷 Take Selfie</button>
+      <p class="muted">Attendance works only within <b>100 metres</b> of the shop.
+      Check-in up to <b>9:15 AM</b> is on time; after 9:15 AM it is Late and <b>Rs.50</b> is deducted from that day's salary.</p>
+      <button id="attCircle" class="att-circle att-in" onclick="circleTap()">Check In</button>
+      <p class="muted" id="circleHint">Tap the circle — the camera will open. Take your photo to check in.</p>
       <video id="selfieVideo" class="hidden" playsinline muted autoplay style="width:100%;border-radius:10px;margin-top:10px"></video>
       <div id="selfieCamBtns" class="hidden" style="margin-top:8px">
         <button class="btn btn-green btn-small" onclick="captureSelfie()">📸 Capture Photo</button>
-        <button class="btn btn-grey btn-small" onclick="stopCamera()">Cancel</button>
+        <button class="btn btn-grey btn-small" onclick="stopCamera();pendingAction=null;">Cancel</button>
       </div>
       <img id="selfiePreview" class="hidden" alt="Selfie preview">
-      <div id="selfieRetake" class="hidden" style="margin-top:8px">
-        <button class="btn btn-grey btn-small" onclick="retakeSelfie()">↻ Retake Selfie</button>
+      <div id="selfieConfirm" class="hidden" style="margin-top:8px">
+        <button class="btn btn-green btn-small" id="btnConfirmPhoto" onclick="confirmPhoto()">✓ Confirm Check In</button>
+        <button class="btn btn-grey btn-small" onclick="retakeSelfie()">↻ Retake</button>
       </div>
       <input id="selfieInput" type="file" accept="image/*" capture="user" class="hidden">
-      <button class="btn btn-grey btn-small" onclick="$('selfieInput').click()" style="margin-top:8px">Or choose a photo from gallery</button>
-      <div class="big-btns" style="margin-top:12px">
-        <button class="btn btn-green" id="btnCheckIn" onclick="doCheckIn()">&#9989; Check In</button>
-        <button class="btn btn-red" id="btnCheckOut" onclick="doCheckOut()">&#128682; Check Out</button>
-      </div>
+      <button class="btn btn-grey btn-small" onclick="setPendingFromCircle();$('selfieInput').click()" style="margin-top:8px">Or choose a photo from gallery</button>
       <p class="muted" id="gpsStatus" style="margin-top:10px"></p>
     </div>
 
@@ -433,8 +435,7 @@ async function loadStaffToday() {
       rem.classList.remove("hidden");
       rem.textContent = "✅ Checked in at " + inRec["Time"] + ". Don't forget to check out when you leave.";
     } else { rem.classList.add("hidden"); }
-    $("btnCheckIn").disabled = !!inRec;
-    $("btnCheckOut").disabled = !inRec || !!outRec;
+        updateCircle(!!inRec, !!outRec);
     if (me) { /* live status available if needed */ }
   } catch (e) {
     $("staffToday").innerHTML = '<p class="muted">Could not load today\'s status. Check your internet.</p>';
@@ -480,9 +481,8 @@ async function startCamera() {
     v.srcObject = selfieStream;
     v.classList.remove("hidden");
     $("selfieCamBtns").classList.remove("hidden");
-    $("btnSelfie").classList.add("hidden");
     $("selfiePreview").classList.add("hidden");
-    $("selfieRetake").classList.add("hidden");
+    $("selfieConfirm").classList.add("hidden");
     await v.play();
   } catch (e) {
     showMsg("Could not open the camera: " + (e.message || "camera blocked. Allow camera permission and try again, or choose a photo from gallery."), "err");
@@ -492,7 +492,6 @@ function stopCamera() {
   if (selfieStream) { selfieStream.getTracks().forEach(t => t.stop()); selfieStream = null; }
   $("selfieVideo").classList.add("hidden");
   $("selfieCamBtns").classList.add("hidden");
-  $("btnSelfie").classList.remove("hidden");
 }
 function captureSelfie() {
   const v = $("selfieVideo");
@@ -505,15 +504,18 @@ function captureSelfie() {
   const img = $("selfiePreview");
   img.src = selfieDataUrl; img.classList.remove("hidden");
   stopCamera();
-  $("btnSelfie").classList.add("hidden");
-  $("selfieRetake").classList.remove("hidden");
+  showConfirm();
 }
 function retakeSelfie() {
   selfieDataUrl = "";
   $("selfiePreview").classList.add("hidden");
-  $("selfieRetake").classList.add("hidden");
+  $("selfieConfirm").classList.add("hidden");
   $("selfieInput").value = "";
   startCamera();
+}
+function showConfirm() {
+  $("btnConfirmPhoto").textContent = pendingAction === "out" ? "✓ Confirm Check Out" : "✓ Confirm Check In";
+  $("selfieConfirm").classList.remove("hidden");
 }
 function readSelfie() {
   if (selfieDataUrl) return Promise.resolve(selfieDataUrl);
@@ -539,47 +541,84 @@ $("selfieInput").addEventListener("change", () => {
   const url = URL.createObjectURL(f);
   const img = $("selfiePreview");
   img.src = url; img.classList.remove("hidden");
-  $("selfieRetake").classList.remove("hidden");
+    showConfirm();
 });
-async function doCheckIn() {
+let pendingAction = null; // "in" or "out" — what the circle tap started
+function setPendingFromCircle() {
+  const c = $("attCircle");
+  pendingAction = c.classList.contains("att-out") ? "out" : "in";
+}
+function updateCircle(hasIn, hasOut) {
+  const c = $("attCircle"), hint = $("circleHint");
+  c.classList.remove("att-in", "att-out", "att-done");
+  if (!hasIn) {
+    c.classList.add("att-in"); c.textContent = "Check In"; c.disabled = false;
+    hint.textContent = "Tap the circle — the camera will open. Take your photo to check in.";
+  } else if (!hasOut) {
+    c.classList.add("att-out"); c.textContent = "Check Out"; c.disabled = false;
+    hint.textContent = "Tap the circle — the camera will open. Take your photo to check out.";
+  } else {
+    c.classList.add("att-done"); c.textContent = "Done ✓"; c.disabled = true;
+    hint.textContent = "Attendance done for today. See you tomorrow!";
+  }
+}
+function circleTap() {
+  const c = $("attCircle");
+  if (c.disabled) return;
+  setPendingFromCircle();
+  startCamera();
+}
+async function confirmPhoto() {
+  const selfie = await readSelfie();
+  if (!selfie) { showMsg("Take a photo first.", "err"); return; }
+  $("selfieConfirm").classList.add("hidden");
+  if (pendingAction === "out") submitCheckOut(selfie); else submitCheckIn(selfie);
+}
+function resetPhoto() {
+  selfieDataUrl = "";
+  pendingAction = null;
+  $("selfieInput").value = "";
+  $("selfiePreview").classList.add("hidden");
+  $("selfieConfirm").classList.add("hidden");
+}
+async function submitCheckIn(selfie) {
   showMsg("", "");
-  $("btnCheckIn").disabled = true;
+  const circle = $("attCircle"); circle.disabled = true;
   try {
     const pos = await getPosition();
     const d = distanceM(pos.latitude, pos.longitude, SHOP_LAT, SHOP_LNG);
     if (d > RADIUS_M) {
       showMsg("You are " + Math.round(d) + "m from the shop. Check-in works only within 100 metres of the shop. Please come to the shop and try again.", "err");
-      $("btnCheckIn").disabled = false; return;
-    }
-        const selfie = await readSelfie();
-    if (!selfie) {
-      showMsg("Take your selfie first — the camera is opening now. Tap Capture Photo, then Check In again.", "warn");
-      $("btnCheckIn").disabled = false;
-      startCamera();
-      return;
+      circle.disabled = false; return;
     }
     const r = await api("checkin", { mobile: session.mobile, password: session.password, latitude: pos.latitude, longitude: pos.longitude, selfieBase64: selfie });
-    if (!r.ok) { showMsg(esc(r.error || "Check-in failed."), "err"); $("btnCheckIn").disabled = false; return; }
+    if (!r.ok) { showMsg(esc(r.error || "Check-in failed."), "err"); circle.disabled = false; return; }
     showMsg("✅ " + esc(r.message || "Checked in."), r.late ? "warn" : "ok");
-        $("selfieInput").value = ""; $("selfiePreview").classList.add("hidden");
-    selfieDataUrl = ""; $("selfieRetake").classList.add("hidden"); $("btnSelfie").classList.remove("hidden");
+    resetPhoto();
     loadStaffToday();
   } catch (e) {
     showMsg("Could not check in: " + esc(e.message || "location/photo problem. Allow location and camera and try again."), "err");
-    $("btnCheckIn").disabled = false;
+    circle.disabled = false;
   }
 }
-async function doCheckOut() {
+async function submitCheckOut(selfie) {
   showMsg("", "");
-  $("btnCheckOut").disabled = true;
+  const circle = $("attCircle"); circle.disabled = true;
   try {
-    const r = await api("checkout", { mobile: session.mobile, password: session.password });
-    if (!r.ok) { showMsg(esc(r.error || "Check-out failed."), "err"); $("btnCheckOut").disabled = false; return; }
+    const pos = await getPosition();
+    const d = distanceM(pos.latitude, pos.longitude, SHOP_LAT, SHOP_LNG);
+    if (d > RADIUS_M) {
+      showMsg("You are " + Math.round(d) + "m from the shop. Check-out works only within 100 metres of the shop. Please come to the shop and try again.", "err");
+      circle.disabled = false; return;
+    }
+    const r = await api("checkout", { mobile: session.mobile, password: session.password, latitude: pos.latitude, longitude: pos.longitude, selfieBase64: selfie });
+    if (!r.ok) { showMsg(esc(r.error || "Check-out failed."), "err"); circle.disabled = false; return; }
     showMsg("✅ " + esc(r.message || "Checked out."), "ok");
+    resetPhoto();
     loadStaffToday();
   } catch (e) {
-    showMsg("Could not check out. Check your internet and try again.", "err");
-    $("btnCheckOut").disabled = false;
+    showMsg("Could not check out: " + esc(e.message || "location/photo problem. Allow location and camera and try again."), "err");
+    circle.disabled = false;
   }
 }
 function reqTypeChanged() {
@@ -636,7 +675,10 @@ async function loadOwner() {
       const pill = x.status === "In Shop" ? '<span class="pill in">In Shop</span>'
         : x.status === "Checked Out" ? '<span class="pill out">Checked Out</span>'
         : '<span class="pill not">Not Arrived</span>';
-      return '<div class="row"><span class="k">' + esc(x.name) + (x.selfie ? "<br>" + selfieThumb(x.selfie) : "") + '</span><span class="v">' + pill +
+            return '<div class="row"><span class="k">' + esc(x.name) +
+        (x.selfie ? "<br><span class='muted' style='font-size:11px'>In</span> " + selfieThumb(x.selfie) : "") +
+        (x.outSelfie ? "<br><span class='muted' style='font-size:11px'>Out</span> " + selfieThumb(x.outSelfie) : "") +
+        '</span><span class="v">' + pill +
         (x.inTime ? "<br><span class='muted'>In " + esc(x.inTime) + (x.outTime ? " • Out " + esc(x.outTime) : "") + "</span>" : "") +
         (x.deduction ? "<br><span class='muted'>Late − Rs." + x.deduction + "</span>" : "") + "</span></div>";
     }).join("") : '<p class="muted">No staff found. Fill the Staff sheet first.</p>';
