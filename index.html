@@ -108,6 +108,7 @@
       <span class="who" id="staffName">Staff</span>
       <button onclick="logout()">Logout</button>
     </div>
+    <div id="staffAck" class="msg ok hidden" style="font-size:16px; text-align:center"></div>
 
     <div id="staffReminder" class="msg warn hidden"></div>
 
@@ -400,6 +401,20 @@ async function loadStaffToday() {
     if (outRec) html += '<div class="row"><span class="k">Check-out</span><span class="v">' + esc(outRec["Time"]) + "</span></div>";
     else if (inRec) html += '<div class="row"><span class="k">Check-out</span><span class="v">Not yet</span></div>';
     $("staffToday").innerHTML = html;
+    // Persistent check-in / check-out confirmation for the staff member
+    const ack = $("staffAck");
+    if (outRec) {
+      ack.innerHTML = "✅ Check Out Successful<br>" + esc(session.name) + " — Today " + esc(outRec["Time"]);
+      ack.className = "msg ok";
+      ack.style.fontSize = "16px"; ack.style.textAlign = "center";
+    } else if (inRec) {
+      ack.innerHTML = "✅ Check In Successful<br>" + esc(session.name) + " — Today " + esc(inRec["Time"]) +
+        (inRec["Late"] === "Yes" ? "<br>Late — Rs.50 deducted today" : "<br>On time");
+      ack.className = "msg " + (inRec["Late"] === "Yes" ? "warn" : "ok");
+      ack.style.fontSize = "16px"; ack.style.textAlign = "center";
+    } else {
+      ack.classList.add("hidden");
+    }
     const rem = $("staffReminder");
     if (!inRec) {
       rem.classList.remove("hidden");
