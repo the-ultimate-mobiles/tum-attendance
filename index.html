@@ -933,7 +933,6 @@ async function loadMyPrevReport() {
     el.innerHTML = '<p class="muted">Could not load the report. Check your internet.</p>';
   }
 }
-}
 async function loadOwner() {
   try {
     const r = await api("listToday", { mobile: session.mobile, password: session.password });
