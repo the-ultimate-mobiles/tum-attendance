@@ -155,7 +155,15 @@
       <p class="muted" style="margin-top:10px">Same calculation as the owner's monthly report: late days deduct Rs.50 each, absent days deduct one day's wage. Approved leave and week off are paid.</p>
     </div>
 
-        <div class="card" style="text-align:center">
+        <div class="card">
+      <h2>My Previous Report</h2>
+      <label>Date</label>
+      <input id="myPrevDate" type="date">
+      <button class="btn btn-blue" onclick="loadMyPrevReport()">View Report</button>
+      <div id="myPrevReport" style="margin-top:10px"><p class="muted">Pick a date to see your check-in / check-out times for that day.</p></div>
+    </div>
+
+    <div class="card" style="text-align:center">
       <h2>Mark Attendance</h2>
       <p class="muted">Attendance works only within <b>100 metres</b> of the shop.
       Check-in up to <b>9:15 AM</b> is on time; after 9:15 AM it is Late and <b>Rs.50</b> is deducted from that day's salary.</p>
@@ -231,6 +239,14 @@
         <button class="btn btn-red btn-small" id="btnResetToday" onclick="resetToday()">↺ Reset Today's Attendance</button>
         <p class="muted">Testing only — deletes today's attendance records so staff can test check-in again from scratch.</p>
       </div>
+    </div>
+
+    <div class="card">
+      <h2>Previous Report</h2>
+      <label>Date</label>
+      <input id="prevDate" type="date">
+      <button class="btn btn-blue" onclick="loadPrevReport()">View Report</button>
+      <div id="prevReport" style="margin-top:10px"><p class="muted">Pick a date to see that day's check-in / check-out times for all staff.</p></div>
     </div>
 
     <div class="card">
@@ -377,6 +393,8 @@ function enterStaff() {
   showView("view-staff");
   loadStaffToday();
   loadStaffSalary();
+  $("myPrevDate").value = shiftDayStr(todayISO(), -1);
+  loadMyPrevReport();
   checkGps();
 }
 /* Same salary maths as the owner's monthly Excel: net = basic − late
@@ -854,8 +872,10 @@ function enterOwner() {
   showMsg("", "");
   $("ownerDate").textContent = todayISO();
   $("reportMonth").value = todayISO().slice(0, 7);
+  $("prevDate").value = shiftDayStr(todayISO(), -1);
   showView("view-owner");
   loadOwner();
+  loadPrevReport();
   if (ownerTimer) clearInterval(ownerTimer);
   ownerTimer = setInterval(() => { if (session && session.role === "owner") loadOwner(); }, 20000);
 }
@@ -864,6 +884,55 @@ function selfieThumb(url) {
   const m = String(url).match(/\/d\/([^\/\?]+)/);
   if (!m) return ' <a href="' + esc(url) + '" target="_blank">📷 Photo</a>';
   return ' <a href="' + esc(url) + '" target="_blank"><img src="https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w200" alt="Selfie photo" style="width:64px;height:64px;object-fit:cover;border-radius:8px;vertical-align:middle;border:1px solid #dfe4ee"></a>';
+}
+/* Shared Previous Report rendering: one entry per staff member. */
+function statusPill(status) {
+  if (status === "In Shop") return '<span class="pill in">In Shop</span>';
+  if (status === "Checked Out") return '<span class="pill out">Checked Out</span>';
+  if (status === "Leave") return '<span class="pill leave">Leave approved</span>';
+  if (status === "Half Day Leave") return '<span class="pill leave">Half Day Leave</span>';
+  if (status === "Week Off") return '<span class="pill leave">Week Off</span>';
+  if (status === "Waiting for approval") return '<span class="pill wait">Waiting for approval</span>';
+  if (status === "Not Joined") return '<span class="pill not">Not joined yet</span>';
+  return '<span class="pill not">Not Arrived</span>';
+}
+function dayLiveRows(live) {
+  if (!live || !live.length) return '<p class="muted">No staff found.</p>';
+  return live.map(x =>
+    '<div class="row"><span class="k">' + esc(x.name) +
+    (x.selfie ? "<br><span class='muted' style='font-size:11px'>In</span> " + selfieThumb(x.selfie) : "") +
+    (x.outSelfie ? "<br><span class='muted' style='font-size:11px'>Out</span> " + selfieThumb(x.outSelfie) : "") +
+    '</span><span class="v">' + statusPill(x.status) +
+    (x.inTime ? "<br><span class='muted'>In " + esc(x.inTime) + (x.outTime ? " • Out " + esc(x.outTime) : "") + "</span>" : "") +
+    (x.deduction ? "<br><span class='muted'>Late − Rs." + x.deduction + "</span>" : "") + "</span></div>"
+  ).join("");
+}
+async function loadPrevReport() {
+  const el = $("prevReport");
+  const date = $("prevDate").value;
+  if (!date) { el.innerHTML = '<p class="muted">Pick a date first.</p>'; return; }
+  el.innerHTML = '<div class="spinner">Loading…</div>';
+  try {
+    const r = await api("dayReport", { mobile: session.mobile, password: session.password, date: date });
+    if (!r.ok) { el.innerHTML = '<p class="muted">' + esc(r.error || "Could not load the report.") + "</p>"; return; }
+    el.innerHTML = '<p class="muted" style="margin-bottom:6px">' + esc(r.date) + "</p>" + dayLiveRows(r.live);
+  } catch (e) {
+    el.innerHTML = '<p class="muted">Could not load the report. Check your internet.</p>';
+  }
+}
+async function loadMyPrevReport() {
+  const el = $("myPrevReport");
+  const date = $("myPrevDate").value;
+  if (!date) { el.innerHTML = '<p class="muted">Pick a date first.</p>'; return; }
+  el.innerHTML = '<div class="spinner">Loading…</div>';
+  try {
+    const r = await api("myDayReport", { mobile: session.mobile, password: session.password, date: date });
+    if (!r.ok) { el.innerHTML = '<p class="muted">' + esc(r.error || "Could not load the report.") + "</p>"; return; }
+    el.innerHTML = '<p class="muted" style="margin-bottom:6px">' + esc(r.date) + "</p>" + dayLiveRows(r.live ? [r.live] : []);
+  } catch (e) {
+    el.innerHTML = '<p class="muted">Could not load the report. Check your internet.</p>';
+  }
+}
 }
 async function loadOwner() {
   try {
