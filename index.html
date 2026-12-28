@@ -2796,13 +2796,13 @@ function drawBill(doc, b) {
   doc.setDrawColor(0); doc.setLineWidth(0.5); doc.line(mx, y, rx, y);
   y += 4;
   /* Info box: two columns, boxed (Invoice No. / Date / Sale Type on
-     the left; Payment / Sales Man / Contact No. on the right). */
+     the left; Payment / Sales Man on the right). */
   const infoTop = y, infoRowH = 7, infoRows = 3;
   const midX = mx + (rx - mx) / 2;
   const info = [
     ["Invoice No.: " + (b.invoiceNo || ""), "Payment: " + (b.payment || "")],
     ["Date: " + fmtBillDate(b.date), "Sales Man: " + (b.salesman || "")],
-    ["Sale Type: " + saleType, "Contact No.: " + (b.contactNo || "")]
+    ["Sale Type: " + saleType, ""]
   ];
   doc.setLineWidth(0.3);
   doc.rect(mx, infoTop, rx - mx, infoRowH * infoRows);
@@ -2815,16 +2815,19 @@ function drawBill(doc, b) {
     doc.text(row[1], midX + 2, ty);
   });
   y = infoTop + infoRowH * infoRows + 4;
-  /* Bill To box: customer name, address (only when there is one),
-     State — each on its own line, inside one box. */
+  /* Bill To box: customer name, Contact No. (only when there is
+     one), address (only when there is one), State — each on its own
+     line, inside one box. */
+  const contact = String(b.contactNo || "").trim();
   const addrLines = addr ? doc.splitTextToSize(addr, rx - mx - 4) : [];
   const billToTop = y;
-  const billToH = 7 + addrLines.length * 5 + 6;
+  const billToH = 7 + (contact ? 5 : 0) + addrLines.length * 5 + 6;
   doc.rect(mx, billToTop, rx - mx, billToH);
   doc.setFont("helvetica", "bold");
   doc.text("Bill To: " + (b.customerName || ""), mx + 2, billToTop + 5);
   doc.setFont("helvetica", "normal");
   let by = billToTop + 5;
+  if (contact) { by += 5; doc.text("Contact No.: " + contact, mx + 2, by); }
   addrLines.forEach(l => { by += 5; doc.text(l, mx + 2, by); });
   by += 6;
   doc.text("State: " + (b.state || "Tamil Nadu"), mx + 2, by);
@@ -2908,6 +2911,7 @@ function downloadBillPdf(b) {
 function printBillHTML(b) {
   const saleType = billSaleType(b);
   const addr = billAddrLine(b);
+  const contact = String(b.contactNo || "").trim();
   const logo = logoSrc();
   const items = (b.items || []).map((it, i) =>
     '<tr><td style="border:1px solid #999;padding:4px">' + (i + 1) + '</td><td style="border:1px solid #999;padding:4px">' + esc(it.name) + (it.imei ? '<br><span style="font-size:11px;color:#444">IMEI: ' + esc(it.imei) + '</span>' : '') + '</td><td style="text-align:right;border:1px solid #999;padding:4px">' + fmtMoney(it.rate) + '</td><td style="text-align:right;border:1px solid #999;padding:4px">' + it.qty + ' Nos</td><td style="text-align:right;border:1px solid #999;padding:4px">' + fmtMoney(it.amount) + '</td></tr>').join("");
@@ -2921,10 +2925,10 @@ function printBillHTML(b) {
     '<table style="width:100%;border-collapse:collapse;margin-top:10px">' +
     '<tr><td style="' + cell + '"><b>Invoice No.:</b> ' + esc(b.invoiceNo || "") + '</td><td style="' + cell + '"><b>Payment:</b> ' + esc(b.payment || "") + '</td></tr>' +
     '<tr><td style="' + cell + '"><b>Date:</b> ' + esc(fmtBillDate(b.date)) + '</td><td style="' + cell + '"><b>Sales Man:</b> ' + esc(b.salesman || "") + '</td></tr>' +
-    '<tr><td style="' + cell + '"><b>Sale Type:</b> ' + esc(saleType) + '</td><td style="' + cell + '"><b>Contact No.:</b> ' + esc(b.contactNo || "") + '</td></tr>' +
+    '<tr><td style="' + cell + '"><b>Sale Type:</b> ' + esc(saleType) + '</td><td style="' + cell + '"></td></tr>' +
     '</table>' +
     '<table style="width:100%;border-collapse:collapse;margin-top:10px">' +
-    '<tr><td style="' + cell + '"><b>Bill To:</b> ' + esc(b.customerName || "") + (addr ? '<br>' + esc(addr) : '') + '<br><b>State:</b> ' + esc(b.state || "Tamil Nadu") + '</td></tr>' +
+    '<tr><td style="' + cell + '"><b>Bill To:</b> ' + esc(b.customerName || "") + (contact ? '<br><b>Contact No.:</b> ' + esc(contact) : '') + (addr ? '<br>' + esc(addr) : '') + '<br><b>State:</b> ' + esc(b.state || "Tamil Nadu") + '</td></tr>' +
     '</table>' +
     '<table style="width:100%;border-collapse:collapse;margin-top:10px;font-size:14px"><tr style="background:#e6ebf5"><th style="text-align:left;border:1px solid #999;padding:4px">S.No</th><th style="text-align:left;border:1px solid #999;padding:4px">Particulars</th><th style="text-align:right;border:1px solid #999;padding:4px">Rate</th><th style="text-align:right;border:1px solid #999;padding:4px">Quantity</th><th style="text-align:right;border:1px solid #999;padding:4px">Amount</th></tr>' +
     items + '</table>' +
