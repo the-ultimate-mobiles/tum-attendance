@@ -12,38 +12,64 @@
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   :root {
-    --blue: #0b3d91; --blue-dark: #072a66; --navy: #0a2540; --black: #111;
-    --green: #0b6b47; --green-bright: #1a7f37; --red: #c0392b; --amber: #b7791f;
-    --gold: #c9a227; --gold-light: #e8c766;
-    --bg: #edf0f5; --card: #ffffff; --line: #dfe4ec; --muted: #5b6472;
+    /* v25 Premium theme — Dark is the default. Light overrides below
+       in [data-theme="light"]. The toggle in the header switches
+       html[data-theme] and saves the choice in localStorage. */
+    color-scheme: dark;
+    --blue: #2E6BFF; --blue-dark: #1D4ED8; --blue-text: #8FB8FF; --navy: #101A2E; --black: #111;
+    --green: #22C55E; --green-bright: #16A34A; --red: #EF4444; --amber: #F59E0B;
+    --gold: #E8C766; --gold-light: #F5D67A; --gold-text: #E8C766;
+    --bg: #0B0E13; --card: #171B23; --card-2: #1F242F;
+    --line: #2A3140; --muted: #9AA3B2; --text: #F2F4F8; --heading: #FFFFFF;
+    --input-bg: #12161D; --input-text: #F2F4F8;
+    --th-bg: #1F242F; --tab-bg: #1F242F; --row-hover: #1F2632;
+    --btn-grey-bg: #232936; --btn-grey-text: #F2F4F8;
+    --low-bg: rgba(239, 68, 68, .30);
+    --focus-ring: rgba(46, 107, 255, .35);
+    --shadow: rgba(0, 0, 0, .45);
   }
-  body { font-family: "DM Sans", -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: var(--bg); color: #1c2333; min-height: 100vh; }
+  [data-theme="light"] {
+    /* Clean light premium look — the same layout, light colours. */
+    color-scheme: light;
+    --blue: #0b3d91; --blue-dark: #072a66; --blue-text: #0b3d91; --navy: #0a2540; --black: #111;
+    --green: #0b6b47; --green-bright: #1a7f37; --red: #c0392b; --amber: #b7791f;
+    --gold: #c9a227; --gold-light: #e8c766; --gold-text: #8a6d00;
+    --bg: #edf0f5; --card: #ffffff; --card-2: #f4f7fb;
+    --line: #dfe4ec; --muted: #5b6472; --text: #1c2333; --heading: #0a2540;
+    --input-bg: #ffffff; --input-text: #1c2333;
+    --th-bg: #eef1f6; --tab-bg: #eef1f6; --row-hover: #f6f8fb;
+    --btn-grey-bg: #e8ecf2; --btn-grey-text: #1c2333;
+    --low-bg: #fdecea;
+    --focus-ring: rgba(11, 61, 145, .15);
+    --shadow: rgba(10, 37, 64, .12);
+  }
+  body { font-family: "DM Sans", -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
   h1, h2, h3, .btn, .tabs button, .att-circle, .count-num { font-family: "Space Grotesk", "DM Sans", sans-serif; }
-  header { background: var(--navy); color: #fff; padding: 22px 16px 18px; text-align: center; border-bottom: 3px solid var(--gold); }
+  header { background: var(--navy); color: #fff; padding: 22px 16px 18px; text-align: center; border-bottom: 3px solid var(--gold); position: relative; }
   header .logo { font-size: 44px; font-weight: 900; letter-spacing: 2px; line-height: 1; }
   header .logo-img { width: 116px; height: 116px; border-radius: 50%; background: #fff; padding: 5px; object-fit: contain; box-shadow: 0 0 0 3px var(--gold), 0 8px 24px rgba(0,0,0,.45); }
   header .logo span { color: #7fb3ff; }
   header h1 { font-size: 21px; margin-top: 10px; letter-spacing: 1.5px; text-transform: uppercase; }
   header p { font-size: 12px; opacity: .85; margin-top: 4px; }
   .wrap { max-width: 560px; margin: 0 auto; padding: 14px 14px 40px; }
-  .card { background: var(--card); border: none; border-radius: 14px; padding: 18px; margin-bottom: 14px; box-shadow: 0 8px 24px rgba(10,37,64,.12); animation: fadeUp .45s ease both; }
-  .card h2 { font-size: 17px; margin-bottom: 12px; color: var(--navy); letter-spacing: .3px; }
+  .card { background: var(--card); border: none; border-radius: 14px; padding: 18px; margin-bottom: 14px; box-shadow: 0 8px 24px var(--shadow); animation: fadeUp .45s ease both; }
+  .card h2 { font-size: 17px; margin-bottom: 12px; color: var(--heading); letter-spacing: .3px; }
   .hidden { display: none !important; }
   label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
-  input, select { width: 100%; padding: 12px; font-size: 16px; border: 1.5px solid var(--line); border-radius: 8px; background: #fff; transition: border-color .2s ease, box-shadow .2s ease; }
-  input:focus, select:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(11,61,145,.15); }
-  .btn { display: block; width: 100%; padding: 14px; font-size: 17px; font-weight: 700; border: none; border-radius: 6px; cursor: pointer; margin-top: 12px; transition: transform .12s ease, box-shadow .2s ease, filter .2s ease; box-shadow: 0 4px 12px rgba(10,37,64,.18); }
+  input, select, textarea { width: 100%; padding: 12px; font-size: 16px; border: 1.5px solid var(--line); border-radius: 8px; background: var(--input-bg); color: var(--input-text); transition: border-color .2s ease, box-shadow .2s ease; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px var(--focus-ring); }
+  .btn { display: block; width: 100%; padding: 14px; font-size: 17px; font-weight: 700; border: none; border-radius: 6px; cursor: pointer; margin-top: 12px; transition: transform .12s ease, box-shadow .2s ease, filter .2s ease; box-shadow: 0 4px 12px var(--shadow); }
   .btn:hover { filter: brightness(1.08); }
-  .btn:active { transform: scale(.97); box-shadow: 0 2px 6px rgba(10,37,64,.18); }
+  .btn:active { transform: scale(.97); box-shadow: 0 2px 6px var(--shadow); }
   .btn-blue { background: linear-gradient(135deg, var(--blue), var(--blue-dark)); color: #fff; }
   .btn-green { background: linear-gradient(135deg, #149a5c, var(--green)); color: #fff; }
   .btn-red { background: linear-gradient(135deg, #d65441, var(--red)); color: #fff; }
-  .btn-grey { background: #e8ecf2; color: #1c2333; box-shadow: none; }
+  .btn-grey { background: var(--btn-grey-bg); color: var(--btn-grey-text); box-shadow: none; }
   .btn:disabled { opacity: .5; cursor: wait; }
   .btn-small { width: auto; display: inline-block; padding: 8px 14px; font-size: 14px; margin: 4px 4px 0 0; }
   .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
-  .tabs button { flex: 1; padding: 12px; font-size: 15px; font-weight: 700; border: none; border-bottom: 3px solid transparent; background: #eef1f6; color: var(--blue); border-radius: 6px 6px 0 0; cursor: pointer; transition: all .2s ease; }
-  .tabs button.active { background: var(--blue); color: #fff; border-bottom-color: var(--gold); box-shadow: 0 4px 10px rgba(11,61,145,.3); }
+  .tabs button { flex: 1; padding: 12px; font-size: 15px; font-weight: 700; border: none; border-bottom: 3px solid transparent; background: var(--tab-bg); color: var(--blue-text); border-radius: 6px 6px 0 0; cursor: pointer; transition: all .2s ease; }
+  .tabs button.active { background: var(--blue); color: #fff; border-bottom-color: var(--gold); box-shadow: 0 4px 10px var(--shadow); }
   .msg { padding: 12px; border-radius: 10px; font-size: 14px; margin-bottom: 12px; line-height: 1.45; }
   .msg.err { background: #fdecea; color: #8f1d12; border: 1px solid #f5c6c0; }
   .msg.ok { background: #e6f4ea; color: #145a26; border: 1px solid #b7dfc2; }
@@ -64,18 +90,18 @@
   .pill.done { background: #e8ecf2; color: var(--muted); }
   /* Home screen — the three big options */
   .home-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .home-opt { background: linear-gradient(180deg, #fff, #f4f7fb); border-radius: 14px; padding: 24px 8px 18px; text-align: center; cursor: pointer; box-shadow: 0 8px 24px rgba(10,37,64,.12); border-top: 4px solid var(--blue); animation: fadeUp .45s ease both; }
+  .home-opt { background: linear-gradient(180deg, var(--card), var(--card-2)); border-radius: 14px; padding: 24px 8px 18px; text-align: center; cursor: pointer; box-shadow: 0 8px 24px var(--shadow); border-top: 4px solid var(--blue); animation: fadeUp .45s ease both; }
   .home-opt:nth-child(2) { border-top-color: var(--green); }
   .home-opt:nth-child(3) { border-top-color: var(--amber); }
   .home-opt:active { transform: scale(.96); }
   .home-opt .ic { font-size: 34px; line-height: 1; }
-  .home-opt b { display: block; font-size: 16px; margin-top: 10px; color: var(--navy); font-family: "Space Grotesk", "DM Sans", sans-serif; }
+  .home-opt b { display: block; font-size: 16px; margin-top: 10px; color: var(--heading); font-family: "Space Grotesk", "DM Sans", sans-serif; }
   .home-opt span { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; line-height: 1.5; }
   /* Billing / stock tables and bill item rows */
   .bill-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
   .bill-table th, .bill-table td { border: 1px solid var(--line); padding: 6px; text-align: left; }
-  .bill-table th { background: #eef1f6; }
-  .bill-table tr.low td { background: #fdecea; }
+  .bill-table th { background: var(--th-bg); color: var(--text); }
+  .bill-table tr.low td { background: var(--low-bg); }
   .item-row { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
   .row { display: flex; justify-content: space-between; gap: 8px; padding: 9px 2px; border-bottom: 1px solid var(--line); font-size: 14px; }
   .row:last-child { border-bottom: none; }
@@ -94,7 +120,7 @@
   .att-circle .att-small { display: inline-block; font-size: 13px; font-weight: 700; background: rgba(0,0,0,.28); border-radius: 6px; padding: 4px 10px; margin-top: 8px; letter-spacing: .5px; }
   .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
   .topbar .who { font-size: 15px; font-weight: 700; }
-  .topbar button { padding: 8px 12px; font-size: 13px; border: 1px solid var(--line); background: #fff; border-radius: 8px; cursor: pointer; }
+  .topbar button { padding: 8px 12px; font-size: 13px; border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 8px; cursor: pointer; }
   .req { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 10px; font-size: 14px; }
   .req b { font-size: 15px; }
   .req .meta { color: var(--muted); font-size: 13px; margin: 4px 0 8px; line-height: 1.5; }
@@ -103,14 +129,14 @@
   .foot { text-align: center; color: var(--muted); font-size: 12px; margin-top: 20px; line-height: 1.6; }
   .spinner { text-align: center; padding: 18px; color: var(--muted); }
   .counts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
-  .count-tile { background: linear-gradient(180deg, #fff, #f4f7fb); border-radius: 10px; padding: 12px 6px; text-align: center; box-shadow: 0 4px 12px rgba(10,37,64,.1); border-top: 3px solid var(--blue); animation: fadeUp .45s ease both; }
+  .count-tile { background: linear-gradient(180deg, var(--card), var(--card-2)); border-radius: 10px; padding: 12px 6px; text-align: center; box-shadow: 0 4px 12px var(--shadow); border-top: 3px solid var(--blue); animation: fadeUp .45s ease both; }
   .count-tile:nth-child(2) { border-top-color: var(--green); }
   .count-tile:nth-child(3) { border-top-color: var(--red); }
   .count-tile:nth-child(4) { border-top-color: var(--amber); }
-  .count-num { display: block; font-size: 26px; font-weight: 700; color: var(--navy); line-height: 1.1; }
+  .count-num { display: block; font-size: 26px; font-weight: 700; color: var(--heading); line-height: 1.1; }
   .count-label { display: block; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; margin-top: 2px; }
   .row { transition: background .2s ease; }
-  .row:hover { background: #f6f8fb; }
+  .row:hover { background: var(--row-hover); }
   .topbar button { transition: all .2s ease; }
   .topbar button:active { transform: scale(.95); }
   @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
@@ -123,7 +149,9 @@
   .pat-dot.on { background: var(--blue); }
   /* Job sheet preview popup — reuse printJobSheetHTML so the preview
      looks exactly like the printed job sheet */
-  .modal { position: fixed; inset: 0; background: rgba(10,37,64,.6); z-index: 50; display: flex; align-items: flex-start; justify-content: center; padding: 16px; overflow-y: auto; }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.65); z-index: 50; display: flex; align-items: flex-start; justify-content: center; padding: 16px; overflow-y: auto; }
+  /* The preview box stays WHITE paper in both themes — it shows the
+     bill / job sheet exactly as it will print. */
   .modal-box { background: #fff; border-radius: 14px; padding: 14px; width: 100%; max-width: 760px; margin: auto 0; box-shadow: 0 16px 48px rgba(0,0,0,.35); }
   .modal-btns { display: flex; gap: 8px; margin-top: 14px; }
   .modal-btns .btn { flex: 1; margin-top: 0; padding: 12px; font-size: 15px; }
@@ -141,13 +169,41 @@
   .bill-sub .card { margin-bottom: 14px; }
   .bill-back { margin-bottom: 12px; }
   .dash-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
-  .dash-tile { background: linear-gradient(180deg, #fff, #f4f7fb); border-radius: 10px; padding: 14px 8px; text-align: center; box-shadow: 0 4px 12px rgba(10,37,64,.1); border-top: 3px solid var(--blue); }
+  .dash-tile { background: linear-gradient(180deg, var(--card), var(--card-2)); border-radius: 10px; padding: 14px 8px; text-align: center; box-shadow: 0 4px 12px var(--shadow); border-top: 3px solid var(--blue); }
   .dash-tile:nth-child(2) { border-top-color: var(--green); }
   .dash-tile:nth-child(3) { border-top-color: var(--amber); }
   .dash-tile:nth-child(4) { border-top-color: var(--red); }
   .dash-tile:nth-child(5) { border-top-color: var(--blue-dark); }
   .dash-tile .count-num { font-size: 22px; }
   .bill-total-row { font-size: 16px; }
+  /* ---------- v25: gold totals, theme toggle, sidebar, bottom nav ---------- */
+  /* Totals in gold, like the sample — bill total, today's sales, and
+     the dashboard's Today's Sales tile. */
+  .bill-total-row .v { color: var(--gold-text); }
+  #todaySales { color: var(--gold-text); }
+  .dash-tile:first-child .count-num { color: var(--gold-text); }
+  /* Light / Dark toggle — top-right of the header, on every screen. */
+  .theme-toggle { position: absolute; top: 12px; right: 12px; width: 42px; height: 42px; font-size: 20px; line-height: 1; border: 1px solid var(--gold); background: rgba(255,255,255,.08); color: #fff; border-radius: 50%; cursor: pointer; }
+  .theme-toggle:active { transform: scale(.92); }
+  /* Section sidebar — desktop only. It is fixed to the left of the
+     wide page; the section's left margin (below) makes room for it.
+     It lives inside its section, so it hides with the section. */
+  .side-nav { display: none; }
+  .side-nav .side-title { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); margin: 4px 2px 10px; }
+  .side-nav button, .side-nav a { display: block; width: 100%; text-align: left; padding: 11px 12px; margin-bottom: 6px; font-size: 14px; font-weight: 700; color: var(--text); background: var(--card-2); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; text-decoration: none; font-family: "Space Grotesk", "DM Sans", sans-serif; }
+  .side-nav button:hover, .side-nav a:hover { border-color: var(--blue); }
+  .side-nav button:active, .side-nav a:active { transform: scale(.98); }
+  /* Bottom nav — phones only. Fixed to the bottom of the screen;
+     the section's bottom padding (below) keeps content clear of it. */
+  .bottom-nav { display: none; }
+  @media (max-width: 899px) {
+    .bottom-nav { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: var(--card); border-top: 1px solid var(--line); box-shadow: 0 -6px 20px var(--shadow); padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px)); }
+    .bottom-nav button, .bottom-nav a { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; font-size: 11px; font-weight: 700; color: var(--text); background: none; border: none; cursor: pointer; text-decoration: none; font-family: "Space Grotesk", "DM Sans", sans-serif; }
+    .bottom-nav button .ic, .bottom-nav a .ic { font-size: 20px; line-height: 1; }
+    .bottom-nav button:active, .bottom-nav a:active { transform: scale(.94); }
+    .bottom-nav .nav-gold { background: var(--gold); color: #111; border-radius: 12px; }
+    #view-billing, #view-owner, #view-staff, #view-jobs { padding-bottom: 84px; }
+  }
   /* Wide screens (computer): all three sections use a landscape
      arrangement — wider page, menu tiles in one row, two-column
      content and wide tables. Attendance and Job Card get the same
@@ -172,6 +228,10 @@
     #view-owner > .topbar, #view-staff > .topbar, #view-jobs > .topbar,
     #view-owner > .msg, #view-staff > .msg { grid-column: 1 / -1; }
     #view-owner > .card, #view-staff > .card, #view-jobs > .card { margin-bottom: 0; }
+    /* v25 sidebar: fixed to the left of the wide page; the section's
+       left margin below makes room for it. */
+    .side-nav { display: block; position: fixed; left: max(14px, calc(50% - 540px + 14px)); top: 16px; width: 200px; max-height: calc(100vh - 32px); overflow-y: auto; z-index: 30; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; box-shadow: 0 8px 24px var(--shadow); }
+    .wrap.wide #view-billing, .wrap.wide #view-owner, .wrap.wide #view-staff, .wrap.wide #view-jobs { margin-left: 216px; }
   }
   /* Phones (~390px wide): everything stacks single-column — the
      three home options, the Billing menu tiles and the dashboard
@@ -210,6 +270,7 @@
   <img class="logo-img" src="data:image/png;base64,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" alt="The Ultimate Mobiles logo">
   <h1>The Ultimate Mobiles</h1>
   <p>Perundurai &bull; 360, Eswari Complex, Erode Main Road &bull; 96263 44472<br>9 AM – 10 PM Daily</p>
+  <button id="themeToggle" class="theme-toggle" onclick="toggleTheme()" title="Light / Dark theme">☀️</button>
 </header>
 
 <div class="wrap">
@@ -235,7 +296,7 @@
     <input id="mobile" type="tel" inputmode="numeric" autocomplete="username" placeholder="e.g. 9876543210">
     <label for="password">Password</label>
     <input id="password" type="password" autocomplete="current-password" placeholder="Your password">
-    <label style="margin-top:8px; font-size:14px; color:#1c2333"><input type="checkbox" id="showPw" onchange="togglePw()" style="width:auto; padding:0"> Show password</label>
+    <label style="margin-top:8px; font-size:14px; color:var(--text)"><input type="checkbox" id="showPw" onchange="togglePw()" style="width:auto; padding:0"> Show password</label>
     <button class="btn btn-blue" onclick="doLogin()">Login</button>
     <p class="muted" style="margin-top:12px">Staff: use the mobile number and password the owner gave you.
     Owner: use the Owner row in the Staff sheet. First time? The owner must
@@ -269,22 +330,32 @@
       <span><button onclick="goHome()">&#8592; Home</button> <button onclick="logout()">Logout</button></span>
     </div>
 
+    <!-- v25 sidebar (desktop) — jumps to each card below -->
+    <nav class="side-nav" aria-label="Attendance menu">
+      <div class="side-title">Attendance</div>
+      <a href="#cardToday">&#128197; Today</a>
+      <a href="#cardSalary">&#8377; My Salary</a>
+      <a href="#cardMyPrev">&#128203; My Previous Report</a>
+      <a href="#cardMark">&#10003; Mark Attendance</a>
+      <a href="#cardLeave">&#9998; Apply Leave</a>
+    </nav>
+
     <div id="staffAck" class="msg ok hidden" style="font-size:16px; text-align:center"></div>
 
     <div id="staffReminder" class="msg warn hidden"></div>
 
-    <div class="card">
+    <div class="card" id="cardToday">
       <h2>Today — <span id="todayDate"></span></h2>
       <div id="staffToday"><div class="spinner">Loading…</div></div>
     </div>
 
-    <div class="card">
+    <div class="card" id="cardSalary">
       <h2>My Salary — <span id="salaryMonth"></span></h2>
       <div id="staffSalary"><div class="spinner">Loading…</div></div>
       <p class="muted" style="margin-top:10px">Same calculation as the owner's monthly report: late days deduct Rs.50 each, absent days deduct one day's wage. Approved leave and week off are paid.</p>
     </div>
 
-    <div class="card">
+    <div class="card" id="cardMyPrev">
       <h2>My Previous Report</h2>
       <label>Date</label>
       <input id="myPrevDate" type="date">
@@ -292,7 +363,7 @@
       <div id="myPrevReport" style="margin-top:10px"><p class="muted">Pick a date to see your check-in / check-out times for that day.</p></div>
     </div>
 
-    <div class="card" style="text-align:center">
+    <div class="card" id="cardMark" style="text-align:center">
       <h2>Mark Attendance</h2>
       <p class="muted">Attendance works only within <b>100 metres</b> of the shop.
       Check-in up to <b>9:15 AM</b> is on time; after 9:15 AM it is Late and <b>Rs.50</b> is deducted from that day's salary.</p>
@@ -313,7 +384,7 @@
       <p class="muted" id="gpsStatus" style="margin-top:10px"></p>
     </div>
 
-    <div class="card">
+    <div class="card" id="cardLeave">
       <h2>Apply for Leave / Permission / Week Off</h2>
       <label>Request type</label>
       <select id="reqType" onchange="reqTypeChanged()">
@@ -344,6 +415,14 @@
       <p class="muted" style="margin-top:10px">The owner must approve it. An approved morning
       permission extends your allowed check-in time — no late deduction if you arrive by that time.</p>
     </div>
+
+    <!-- v25 bottom nav (phones) -->
+    <nav class="bottom-nav" aria-label="Attendance quick menu">
+      <a href="#cardToday"><span class="ic">&#128197;</span><span>Today</span></a>
+      <a href="#cardSalary"><span class="ic">&#8377;</span><span>Salary</span></a>
+      <a href="#cardMark" class="nav-gold"><span class="ic">&#10003;</span><span>Check In</span></a>
+      <a href="#cardLeave"><span class="ic">&#9998;</span><span>Leave</span></a>
+    </nav>
   </section>
 
   <!-- ============ OWNER HOME ============ -->
@@ -353,25 +432,36 @@
       <span><button onclick="goHome()">&#8592; Home</button> <button onclick="logout()">Logout</button></span>
     </div>
 
+    <!-- v25 sidebar (desktop) — jumps to each card below -->
+    <nav class="side-nav" aria-label="Attendance menu">
+      <div class="side-title">Attendance</div>
+      <a href="#cardLive">&#128308; Live Status</a>
+      <a href="#cardTodayRep">&#128203; Today's Report</a>
+      <a href="#cardPrevRep">&#128197; Previous Report</a>
+      <a href="#cardPending">&#9203; Pending Approvals</a>
+      <a href="#cardExcel">&#128196; Monthly Excel</a>
+      <a href="#cardStaff">&#128100; Staff List</a>
+    </nav>
+
     <div id="ownerAck" class="msg ok hidden" style="margin-bottom:12px"></div>
 
-    <div class="card">
+    <div class="card" id="cardLive">
       <h2>&#128308; Live Status — <span id="ownerDate"></span></h2>
       <div id="todayCounts" class="counts"></div>
       <div id="liveStatus"><div class="spinner">Loading…</div></div>
       <button class="btn btn-grey btn-small" onclick="loadOwner()">Refresh</button>
     </div>
 
-    <div class="card">
+    <div class="card" id="cardTodayRep">
       <h2>Today's Report</h2>
       <div id="todayReport"><div class="spinner">Loading…</div></div>
-      <div style="margin-top:12px;border-top:1px solid #eef1f6;padding-top:12px">
+      <div style="margin-top:12px;border-top:1px solid var(--line);padding-top:12px">
         <button class="btn btn-red btn-small" id="btnResetToday" onclick="resetToday()">↺ Reset Today's Attendance</button>
         <p class="muted">Testing only — deletes today's attendance records so staff can test check-in again from scratch.</p>
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" id="cardPrevRep">
       <h2>Previous Report</h2>
       <label>Date</label>
       <input id="prevDate" type="date">
@@ -379,12 +469,12 @@
       <div id="prevReport" style="margin-top:10px"><p class="muted">Pick a date to see that day's check-in / check-out times for all staff.</p></div>
     </div>
 
-    <div class="card">
+    <div class="card" id="cardPending">
       <h2>Pending Approvals</h2>
       <div id="pendingList"><div class="spinner">Loading…</div></div>
     </div>
 
-    <div class="card">
+    <div class="card" id="cardExcel">
       <h2>Monthly Excel Report</h2>
       <label>Month</label>
       <input id="reportMonth" type="month">
@@ -395,7 +485,7 @@
       check-in time, check-out time, late mark and deduction.</p>
     </div>
 
-    <div class="card">
+    <div class="card" id="cardStaff">
       <h2>Staff List</h2>
       <div id="staffList"><div class="spinner">Loading…</div></div>
       <h3 id="staffFormTitle" style="margin-top:14px">Add Staff</h3>
@@ -415,6 +505,15 @@
       <button class="btn btn-grey" id="sfCancel" onclick="cancelStaffEdit()" style="display:none">Cancel Edit</button>
       <p class="muted" style="margin-top:10px">After saving, tell the staff member their mobile number (username) and password — they log in on the Staff tab with those.</p>
     </div>
+
+    <!-- v25 bottom nav (phones) -->
+    <nav class="bottom-nav" aria-label="Attendance quick menu">
+      <a href="#cardLive"><span class="ic">&#128308;</span><span>Live</span></a>
+      <a href="#cardTodayRep"><span class="ic">&#128203;</span><span>Report</span></a>
+      <a href="#cardPending"><span class="ic">&#9203;</span><span>Approvals</span></a>
+      <a href="#cardStaff"><span class="ic">&#128100;</span><span>Staff</span></a>
+      <button type="button" onclick="goHome()"><span class="ic">&#127968;</span><span>Home</span></button>
+    </nav>
   </section>
 
   <!-- ============ BILLING ============ -->
@@ -423,6 +522,21 @@
       <span class="who">Billing</span>
       <span><button onclick="goHome()">&#8592; Home</button> <button onclick="logout()">Logout</button></span>
     </div>
+
+    <!-- v25 sidebar (desktop) — same pages as the menu tiles -->
+    <nav class="side-nav" aria-label="Billing menu">
+      <div class="side-title">Billing</div>
+      <button type="button" onclick="billMenu()">&#9776; Billing Menu</button>
+      <button type="button" onclick="billNav('dash')">&#128202; Dashboard</button>
+      <button type="button" onclick="billNav('sales')">&#129534; Sales</button>
+      <button type="button" onclick="billNav('purchase')">&#128230; Purchase</button>
+      <button type="button" onclick="billNav('stock')">&#128241; Stock</button>
+      <button type="button" onclick="billNav('stockrep')">&#128203; Stock Report</button>
+      <button type="button" onclick="billNav('salesrep')">&#128200; Sales Report</button>
+      <button type="button" onclick="billNav('cust')">&#128269; Customer Search</button>
+      <button type="button" onclick="billNav('suppliers')">&#128100; Suppliers</button>
+      <button type="button" onclick="billNav('stockout')">&#128228; Stock Out</button>
+    </nav>
 
     <!-- Billing menu — Dashboard, Sales, Purchase, Stock, Stock Report, Sales Report, Customer Search -->
     <div id="billingMenu">
@@ -699,6 +813,15 @@
         <div id="stockOutList"><div class="spinner">Loading…</div></div>
       </div>
     </div>
+
+    <!-- v25 bottom nav (phones) -->
+    <nav class="bottom-nav" aria-label="Billing quick menu">
+      <button type="button" onclick="billMenu()"><span class="ic">&#9776;</span><span>Menu</span></button>
+      <button type="button" onclick="billNav('dash')"><span class="ic">&#128202;</span><span>Dashboard</span></button>
+      <button type="button" class="nav-gold" onclick="billNav('sales')"><span class="ic">+</span><span>New Bill</span></button>
+      <button type="button" onclick="billNav('stock')"><span class="ic">&#128241;</span><span>Stock</span></button>
+      <button type="button" onclick="billNav('purchase')"><span class="ic">&#128230;</span><span>Purchase</span></button>
+    </nav>
   </section>
 
   <!-- ============ JOB CARD ============ -->
@@ -707,6 +830,15 @@
       <span class="who">Job Card — Mobile Service</span>
       <span><button onclick="goHome()">&#8592; Home</button> <button onclick="logout()">Logout</button></span>
     </div>
+
+    <!-- v25 sidebar (desktop) — jumps to each card below -->
+    <nav class="side-nav" aria-label="Job Card menu">
+      <div class="side-title">Job Card</div>
+      <a href="#newJobCard">&#10133; New Job Card</a>
+      <a href="#centersCard">&#127970; Service Centers</a>
+      <a href="#cardJobReport">&#128203; Job Card Report</a>
+      <a href="#cardJobsList">&#128296; Service Jobs</a>
+    </nav>
 
     <div class="card" id="newJobCard">
       <h2 id="jobFormTitle">New Job Card</h2>
@@ -773,7 +905,7 @@
       <button class="btn btn-blue" onclick="saveCenters()">Save Service Center Names</button>
     </div>
 
-    <div class="card">
+    <div class="card" id="cardJobReport">
       <h2>Job Card Report</h2>
       <label>From Date</label>
       <input id="repFrom" type="date">
@@ -784,7 +916,7 @@
       <div id="jobReportOut" style="margin-top:10px"><div class="spinner">Loading…</div></div>
     </div>
 
-    <div class="card">
+    <div class="card" id="cardJobsList">
       <h2>Service Jobs</h2>
       <div id="jobsList"><div class="spinner">Loading…</div></div>
       <div id="resetJobsWrap" style="margin-top:14px">
@@ -792,6 +924,14 @@
         <p class="muted">Owner only. Deletes ALL job cards and starts again from Job No. 001. Bills and stock are not touched.</p>
       </div>
     </div>
+
+    <!-- v25 bottom nav (phones) -->
+    <nav class="bottom-nav" aria-label="Job Card quick menu">
+      <a href="#newJobCard"><span class="ic">&#10133;</span><span>New Job</span></a>
+      <a href="#cardJobReport"><span class="ic">&#128203;</span><span>Report</span></a>
+      <a href="#cardJobsList"><span class="ic">&#128296;</span><span>Jobs</span></a>
+      <button type="button" onclick="goHome()"><span class="ic">&#127968;</span><span>Home</span></button>
+    </nav>
   </section>
 
   <p class="foot">The Ultimate Mobiles, Perundurai<br>
@@ -831,6 +971,26 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
+/* ---------------- v25 theme: light / dark toggle ---------------- */
+/* Default Dark. The choice is saved in localStorage ("tum-theme").
+   CSS reads html[data-theme]: :root holds the Dark values and
+   [data-theme="light"] overrides them. The toggle sits in the header. */
+function applyTheme(t) {
+  document.documentElement.setAttribute("data-theme", t);
+  try { localStorage.setItem("tum-theme", t); } catch (e) {}
+  var b = document.getElementById("themeToggle");
+  if (b) b.textContent = (t === "dark") ? "☀️" : "🌙";
+}
+function toggleTheme() {
+  var cur = document.documentElement.getAttribute("data-theme") || "dark";
+  applyTheme(cur === "dark" ? "light" : "dark");
+}
+(function initTheme() {
+  var t = "dark";
+  try { t = localStorage.getItem("tum-theme") || "dark"; } catch (e) {}
+  if (t !== "dark" && t !== "light") t = "dark";
+  applyTheme(t);
+})();
 /* ============================================================
    CONFIG — paste the Apps Script web app URL here.
    Deploy Code.gs as a web app (Execute as: Me, access: Anyone)
