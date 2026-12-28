@@ -457,9 +457,9 @@
       <button class="btn btn-grey btn-small bill-back" onclick="billMenu()">&#8592; Billing Menu</button>
       <div class="card">
         <h2>Find Bill</h2>
-        <p class="muted">Type a bill number to open that bill for editing — "B/570" or just "570".</p>
+        <p class="muted">Type a bill number to open that bill for editing — e.g. "TUM/26-27/001" (old bills: "B/570" or just "570").</p>
         <div style="display:flex;gap:8px;align-items:flex-end">
-          <input id="billSearchNo" type="text" placeholder="Bill No. — e.g. B/570" autocomplete="off" style="flex:1" onkeydown="if(event.key==='Enter'){event.preventDefault();findBillByNo()}">
+          <input id="billSearchNo" type="text" placeholder="Bill No. — e.g. TUM/26-27/001" autocomplete="off" style="flex:1" onkeydown="if(event.key==='Enter'){event.preventDefault();findBillByNo()}">
           <button type="button" class="btn btn-blue btn-small" style="margin-top:0;white-space:nowrap" onclick="findBillByNo()">Find Bill</button>
         </div>
         <div id="billSearchOut" style="margin-top:8px"></div>
@@ -2022,12 +2022,27 @@ function billTotals(items, discount) {
   return { subTotal: sub, discount: disc, total: Math.round((sub - disc) * 100) / 100 };
 }
 
-/* Next numbers — same rules as the backend (last printed bill B/567;
-   job numbers are zero-padded 3-digit from 001). */
+/* Financial-year prefix (v24): "TUM/YY-YY" — Indian FY April 1–March 31. */
+function fyPrefix(dateStr) {
+  let d = String(dateStr || "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) d = todayISO();
+  const y = parseInt(d.slice(0, 4), 10), m = parseInt(d.slice(5, 7), 10);
+  const start = (m >= 4) ? y : y - 1;
+  const yy = n => ("0" + (n % 100)).slice(-2);
+  return "TUM/" + yy(start) + "-" + yy(start + 1);
+}
+/* Next numbers — same rules as the backend (v24: "TUM/YY-YY/NNN", the
+   sequence restarts at 001 each financial year; old B/ numbers are
+   ignored). Job numbers are zero-padded 3-digit from 001. */
 function nextInvoiceNo(bills) {
-  let max = 567;
-  (bills || []).forEach(b => { const m = String(b.invoiceNo || "").match(/^B\/(\d+)$/); if (m) max = Math.max(max, parseInt(m[1], 10)); });
-  return "B/" + (max + 1);
+  const prefix = fyPrefix(todayISO());
+  const fy = prefix.slice(4);
+  let max = 0;
+  (bills || []).forEach(b => {
+    const m = String(b.invoiceNo || "").match(/^TUM\/(\d{2})-(\d{2})\/(\d+)$/);
+    if (m && (m[1] + "-" + m[2]) === fy) max = Math.max(max, parseInt(m[3], 10));
+  });
+  return prefix + "/" + ("00" + (max + 1)).slice(-3);
 }
 function padJobNo(n) {
   n = parseInt(n, 10);
@@ -2354,11 +2369,17 @@ async function saveBill() {
     freeBusy(busyBill, btnSave);
   }
 }
-/* "570", "B/570", "b/570" -> "B/570" (same rule as the backend normBillNo_). */
+/* "570", "B/570", "b/570" -> "B/570" (old bills). New format (v24):
+   "TUM/26-27/001", "tum/26-27/1", "26-27/1" -> "TUM/26-27/001"
+   (same rule as the backend normBillNo_). */
 function normBillNo(s) {
   const v = String(s || "").trim().toUpperCase();
   if (/^\d+$/.test(v)) return "B/" + parseInt(v, 10);
   if (/^B\/\d+$/.test(v)) return "B/" + parseInt(v.slice(2), 10);
+  let m = v.match(/^TUM\/(\d{2})-(\d{2})\/(\d+)$/);
+  if (m) return "TUM/" + m[1] + "-" + m[2] + "/" + ("00" + parseInt(m[3], 10)).slice(-3);
+  m = v.match(/^(\d{2})-(\d{2})\/(\d+)$/);
+  if (m) return "TUM/" + m[1] + "-" + m[2] + "/" + ("00" + parseInt(m[3], 10)).slice(-3);
   return v;
 }
 /* Bill Edit (v21): the invoice number being edited, or null for a new bill. */
@@ -2376,11 +2397,11 @@ function resetBillForm() {
   $("billItems").innerHTML = ""; addBillItemRow();
   calcBillTotal();
 }
-/* Find a bill by number ("B/570" or just "570") and open it for editing. */
+/* Find a bill by number ("TUM/26-27/001", "B/570" or just "570") and open it for editing. */
 async function findBillByNo() {
   const no = normBillNo($("billSearchNo").value);
   const out = $("billSearchOut");
-  if (!no || !/^B\/\d+$/.test(no)) { out.innerHTML = '<p class="muted">Type a bill number — e.g. B/570.</p>'; return; }
+  if (!no || !/^(B\/\d+|TUM\/\d{2}-\d{2}\/\d+)$/.test(no)) { out.innerHTML = '<p class="muted">Type a bill number — e.g. TUM/26-27/001 or B/570.</p>'; return; }
   if (!billsCache.length) await loadBillsAndStock();
   const b = billsCache.find(x => String(x.invoiceNo || "") === no);
   if (!b) { out.innerHTML = '<p class="muted">Bill ' + esc(no) + ' not found.</p>'; return; }
